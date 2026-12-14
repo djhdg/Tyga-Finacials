@@ -98,7 +98,9 @@ export default async function handler(req, res) {
     if (!market || !context) return res.status(400).json({ok:false,error:'Choose a market and provide a market snapshot or research context.'});
     stage = 'specialist_analysis';
     const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
-    const snapshot='Market: '+market+'\nTimeframe: '+(timeframe||'Not specified')+'\nUser-provided / connected snapshot:\n'+context;
+    stage = 'market_data';
+    const marketData = await fetchMarketData(market, timeframe);
+    const snapshot='Market: '+market+'\nTimeframe: '+(timeframe||'Not specified')+'\nUser-provided context (unverified unless sourced):\n'+context+'\n\nAUTOMATIC MARKET DATA (respect status/source):\n'+JSON.stringify(marketData);
     const specialistPayload=await ask(model,[
       {role:'system',content:'You are a panel of nine independent Tyga Financials market specialists. Produce one report for each exact agent ID in this list: '+AGENTS.map(a=>a[0]).join(', ')+'. Follow each specialist scope exactly. Return JSON with key specialists, an array of nine objects. Each object must contain id, name, stance (BUY, SELL, WAIT, NOT_APPLICABLE), confidence (0-100 analysis quality, not win probability), summary (max 70 words), evidence (array max 4), risks (array max 3), missingData (array). Do not invent prices, news or backtest results. Quote numerical price levels ONLY from the supplied snapshot or automatic market data. Label source and timestamp. If data status is unavailable, do not make price claims and use WAIT. If data status is proxy, explicitly label it a proxy and never call it spot XAUUSD. If evidence is insufficient use WAIT. Scopes: '+AGENTS.map(([id,name,scope])=>id+': '+name+' — '+scope).join(' | ')},
       {role:'user',content:snapshot}
