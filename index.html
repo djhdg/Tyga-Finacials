@@ -1260,9 +1260,7 @@ const SYN = [
 FX.forEach(f=>{ f.strategy='amd'; });
 let ws=null, currentSymbol=FX[0].sym, candles=[], lastVerdict=null, newsEvents=[], newsBlackoutActive=false, symbolError=null, openPositions={};
 let derivExec = {token:'', multiplier:100, enabled:false, authorized:false, accountInfo:null};
-let synStrategyOverride = 'default'; // 'default' | 'crt' | 'sessionrev'
-let fxStrategyOverride = 'default'; // 'default' | 'sessionrev'
-let otherStrategyOverride = 'default'; // 'default' | 'proscalper'
+// Legacy strategy preferences retired; all symbols use the unified liquidity engine.
 
 function decimalsFor(sym){
   if(['frxXAUUSD','frxXAGUSD','frxXPTUSD','frxXPDUSD','frxBROUSD','frxWTIUSD'].includes(sym)) return 2;
