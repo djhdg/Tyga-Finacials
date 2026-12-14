@@ -5,7 +5,7 @@ import {
   assertFails,
   assertSucceeds
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 
 const projectId = 'demo-tyga-financials';
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
@@ -74,7 +74,7 @@ try {
   // Passcodes can be fetched only while unused, and consumption is narrowly scoped.
   await assertSucceeds(getDoc(doc(userADb, 'tyga_auth_codes/code-a')));
   await assertFails(getDoc(doc(userBDb, 'tyga_auth_codes/code-a')));
-  await assertFails(getDoc(doc(userADb, 'tyga_auth_codes')));
+  await assertFails(getDocs(collection(userADb, 'tyga_auth_codes')));
   await assertSucceeds(updateDoc(doc(userADb, 'tyga_auth_codes/code-a'), {
     used: true,
     usedByUid: userA,
