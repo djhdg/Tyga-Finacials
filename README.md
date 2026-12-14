@@ -1,31 +1,36 @@
 # Tyga-Finacials
 Gamma Signals
 
-## Composio integration
+## Server-side integrations
 
-Composio is wired into the server side of the application using the current `@composio/core` SDK. The browser must never receive the project API key.
+The application includes authenticated server endpoints for Telegram notifications and Composio Gmail connection. These endpoints require a deployment platform that supports Node.js server-side functions; the static frontend alone cannot run them.
 
-### Server setup
+### Runtime setup
 
-1. Use Node.js 22.22.3+.
-2. Install dependencies with `npm install`.
-3. Set `COMPOSIO_API_KEY` in the deployment environment.
-4. Deploy the `api/` functions on a serverless host such as Vercel.
-5. Check `GET /api/composio/health` to confirm the server can see the configuration.
+- Node.js 22.22.3 or newer.
+- Install dependencies with `npm install`.
+- Configure the following server-only environment variables:
+  - `COMPOSIO_API_KEY` — Composio Platform project key.
+  - `TELEGRAM_BOT_TOKEN` — Telegram bot token.
+  - `FIREBASE_API_KEY` — optional override for the Firebase Web API key used to verify ID tokens.
+- Never place server secrets in browser code, local storage, or committed files.
 
-The current frontend is a static/Jekyll-style site, so the Composio key is intentionally kept out of `index.html` and other browser assets. User-scoped Composio sessions should be added only after the application's real authenticated user/tenant identity is available on the server.
+### Firebase authentication and Firestore
 
+Deploy the repository's `firestore.rules` before enabling the new registration flow. Firebase Authentication Email/Password sign-in must be enabled. After the rules are deployed, the existing administrator should sign in and open account management once to migrate legacy passcodes and profile records into the new per-record collections. Verify the migrated records before removing any legacy data.
 
-## Server-side integration configuration
+Existing Firebase Authentication accounts and passwords are not migrated or changed. Removing a Tyga profile revokes Tyga app access but does not delete the corresponding Firebase Authentication account.
 
-Set these variables in the Vercel project environment (Production, Preview, and Development as appropriate):
+### Telegram
 
-- `COMPOSIO_API_KEY`: Composio Platform project key. The app currently supports per-user Gmail connection and connection-status checks.
-- `TELEGRAM_BOT_TOKEN`: Telegram bot token. It is read only by the server API; never put it in browser storage or source control.
-- `FIREBASE_API_KEY`: optional override for the public Firebase Web API key used by the server to verify Firebase ID tokens. If omitted, the app's public Firebase project key is used.
+Users configure their Telegram chat ID in the app. The bot token is read only from the server-side `TELEGRAM_BOT_TOKEN` variable. Existing browser-stored bot tokens are no longer used.
 
-The Firebase Authentication Email/Password provider must be enabled. After deploying the auth migration, sign in once as the existing administrator so legacy passcodes and user profiles are copied into the new per-record collections. Do not delete legacy records until that migration is verified.
+### Composio
 
-Telegram alerts now require the server-side `TELEGRAM_BOT_TOKEN` and a user's Telegram chat ID. Existing browser-stored Telegram bot tokens are no longer read and are cleared when the new notification script loads.
+Composio uses per-Firebase-user sessions. The current UI supports Gmail connection and connection-status checks only; Gmail read/send workflows are not enabled.
 
-Firestore rules must be deployed from `firestore.rules` before relying on the new per-record registration flow. Existing Firebase Auth accounts remain in Firebase Authentication; migration copies their Tyga profile records, not passwords or authentication credentials.
+### Validation and release precautions
+
+Run `npm test` to execute the risk-control, Deriv proposal, scalping, and server-security self-tests. GitHub Actions also performs syntax checks.
+
+Do not enable live Deriv execution until the updated Firestore rules and server environment are configured and a complete demo-account execution test has passed. Automated self-tests do not replace that end-to-end test.
