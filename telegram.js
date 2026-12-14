@@ -6,6 +6,7 @@
   'use strict';
   const KEY = 'tygaTelegramConfigV2';
   const LAST = 'tygaTelegramLastSignalV2';
+  try { localStorage.removeItem('tygaTelegramConfigV1'); } catch {}
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
   const save = (v) => localStorage.setItem(KEY, JSON.stringify(v));
 
