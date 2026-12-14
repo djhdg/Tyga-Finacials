@@ -15,9 +15,9 @@ const AGENTS = [
 const jsonOnly = 'Return valid JSON only with keys: stance (BUY, SELL, WAIT, or NOT_APPLICABLE), confidence (0-100; confidence in analysis quality, not win probability), summary (max 70 words), evidence (array of max 4 short strings), risks (array of max 3 strings), missingData (array of strings). Do not invent prices, news, backtest statistics, or data. If evidence is insufficient, use WAIT and say what is missing. This is analysis, never an instruction to execute a trade.';
 
 async function ask(model, messages) {
-  const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + process.env.AI_GATEWAY_API_KEY, 'Content-Type': 'application/json' },
+    headers: { 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, temperature: 0.2, messages, response_format: { type: 'json_object' } })
   });
   if (!response.ok) {
@@ -27,7 +27,7 @@ async function ask(model, messages) {
       detail = payload.error?.message || payload.message || payload.error || '';
       if (typeof detail !== 'string') detail = JSON.stringify(detail);
     } catch (_) {}
-    const error = new Error('AI Gateway HTTP ' + response.status + (detail ? ': ' + String(detail).slice(0, 500) : ''));
+    const error = new Error('OpenAI API HTTP ' + response.status + (detail ? ': ' + String(detail).slice(0, 500) : ''));
     error.statusCode = response.status >= 400 && response.status < 500 ? 502 : 503;
     error.stage = 'ai_gateway';
     throw error;
@@ -35,13 +35,13 @@ async function ask(model, messages) {
   const data = await response.json();
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   if (!content) {
-    const error = new Error('AI Gateway returned an empty response');
+    const error = new Error('OpenAI API returned an empty response');
     error.stage = 'ai_gateway';
     throw error;
   }
   try { return JSON.parse(content); }
   catch (_) {
-    const error = new Error('AI Gateway returned invalid JSON');
+    const error = new Error('OpenAI API returned invalid JSON');
     error.stage = 'ai_gateway';
     throw error;
   }
@@ -52,14 +52,14 @@ export default async function handler(req, res) {
   let stage = 'authentication';
   try {
     await verifyFirebaseUser(req);
-    if (!process.env.AI_GATEWAY_API_KEY) return res.status(503).json({ok:false,configured:false,error:'AI Gateway is not configured. Add AI_GATEWAY_API_KEY in Vercel Project Settings → Environment Variables.'});
+    if (!process.env.OPENAI_API_KEY) return res.status(503).json({ok:false,configured:false,error:'Direct OpenAI access is not configured yet. Add OPENAI_API_KEY in Vercel Project Settings → Environment Variables, then redeploy.'});
     const body=req.body||{};
     const market=String(body.market||'').trim().slice(0,80);
     const timeframe=String(body.timeframe||'').trim().slice(0,30);
     const context=String(body.context||'').trim().slice(0,12000);
     if (!market || !context) return res.status(400).json({ok:false,error:'Choose a market and provide a market snapshot or research context.'});
     stage = 'specialist_analysis';
-    const model=process.env.AI_GATEWAY_MODEL||'openai/gpt-4.1-mini';
+    const model=process.env.OPENAI_MODEL||'gpt-4.1-mini';
     const snapshot='Market: '+market+'\nTimeframe: '+(timeframe||'Not specified')+'\nUser-provided / connected snapshot:\n'+context;
     const specialistResults=await Promise.all(AGENTS.map(async ([id,name,scope])=>{
       const result=await ask(model,[
