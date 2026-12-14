@@ -216,6 +216,37 @@
   .danger-btn{color:var(--sell); background:none; border:1px solid rgba(255,92,106,0.3); border-radius:7px; padding:5px 8px; font-size:10.5px;}
   .toast{position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--gold); color:var(--text); padding:10px 18px; border-radius:10px; font-size:12.5px; z-index:100; opacity:0; transition:opacity .25s; pointer-events:none;}
   .toast.show{opacity:1;}
+
+/* ---------- FUTURISTIC NEON TRADING BRAIN ---------- */
+#view-brain{position:relative;isolation:isolate;min-height:100%;padding-bottom:18px;background:radial-gradient(ellipse at 50% 0%,rgba(0,238,255,.10),transparent 42%),radial-gradient(ellipse at 100% 28%,rgba(160,76,255,.10),transparent 36%);}
+#view-brain:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.2;background-image:linear-gradient(rgba(48,226,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(48,226,255,.08) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(to bottom,#000,transparent 78%);}
+#view-brain .section-label{color:#67eaff;text-shadow:0 0 12px rgba(0,225,255,.35);letter-spacing:2px;font-family:var(--mono);}
+#view-brain .hero{position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(8,25,48,.98),rgba(27,13,57,.98))!important;border:1px solid rgba(53,226,255,.55)!important;box-shadow:0 0 0 1px rgba(53,226,255,.08),0 0 24px rgba(0,205,255,.13),inset 0 0 28px rgba(109,65,255,.10);}
+#view-brain .hero:after{content:"";position:absolute;right:-48px;top:-78px;width:190px;height:190px;border:1px solid rgba(0,238,255,.22);border-radius:50%;box-shadow:0 0 0 14px rgba(0,238,255,.035),0 0 0 30px rgba(0,238,255,.025),0 0 35px rgba(0,238,255,.15);pointer-events:none;}
+#view-brain .hero>div:first-child{color:#effcff;text-shadow:0 0 16px rgba(0,226,255,.35);}
+#view-brain .hero #brainStatus{color:#6fffd2!important;text-shadow:0 0 10px rgba(48,255,200,.3);}
+#view-brain .acct-card{position:relative;background:linear-gradient(145deg,rgba(12,23,46,.97),rgba(24,17,51,.97));border:1px solid rgba(112,105,255,.42);box-shadow:0 0 18px rgba(91,84,255,.09),inset 0 1px rgba(255,255,255,.035);}
+#view-brain .acct-card>b,#view-brain .acct-card>div:first-child>b{color:#e9faff;}
+#view-brain .strategy-pill{color:#6ceeff;border-color:rgba(65,225,255,.65);background:rgba(0,207,255,.07);text-shadow:0 0 8px rgba(0,225,255,.25);}
+#view-brain .seg-btns button{background:rgba(10,18,39,.95);border:1px solid rgba(84,110,190,.5);color:#b7c9ed;box-shadow:inset 0 0 12px rgba(71,95,190,.06);transition:.2s ease;}
+#view-brain .seg-btns button.sel-win{background:linear-gradient(110deg,rgba(0,220,255,.18),rgba(150,70,255,.18));border-color:#4cecff;color:#eaffff;box-shadow:0 0 14px rgba(0,220,255,.2),inset 0 0 14px rgba(0,220,255,.08);}
+#view-brain .btn-primary{background:linear-gradient(100deg,#00d9f5,#7b6bff 58%,#d85cff);color:#071020;border:1px solid rgba(255,255,255,.25);font-weight:850;letter-spacing:.4px;box-shadow:0 0 16px rgba(0,218,255,.25),0 0 28px rgba(132,83,255,.15);}
+#view-brain .btn-primary:active{transform:translateY(1px);filter:brightness(1.12);}
+#view-brain .btn-ghost{background:rgba(20,26,55,.9);border:1px solid rgba(83,218,255,.48);color:#a9f4ff;box-shadow:inset 0 0 12px rgba(0,220,255,.05);}
+#view-brain .field input,#view-brain .field select{background:rgba(5,13,31,.95);border:1px solid rgba(104,133,211,.45);color:#eafaff;border-radius:9px;}
+#view-brain .field input:focus,#view-brain .field select:focus{outline:none;border-color:#4cecff;box-shadow:0 0 0 2px rgba(76,236,255,.12),0 0 12px rgba(76,236,255,.14);}
+#view-brain #brainResults .feed-row{background:linear-gradient(110deg,rgba(10,26,48,.98),rgba(26,18,55,.98));border:1px solid rgba(70,208,255,.35);box-shadow:0 0 12px rgba(0,196,255,.07);}
+#view-brain #brainResults .fsym{color:#e9fbff;text-shadow:0 0 8px rgba(0,220,255,.15);}
+#view-brain #brainResults .feed-status{color:#67eaff;font-family:var(--mono);}
+#view-brain #brainResults .feed-right span:last-child{font-family:var(--mono);font-weight:800;color:#77f5d0;}
+#view-brain .log-row{background:rgba(9,18,39,.92);border:1px solid rgba(107,100,220,.3);}
+#view-brain .disclaimer{background:rgba(31,24,51,.8);border-color:rgba(255,190,75,.35);}
+#view-brain .card{background:rgba(8,18,39,.88);border-color:rgba(89,165,220,.28);}
+#view-brain .card .cname{color:#91a9d2;}
+@media(prefers-reduced-motion:no-preference){#view-brain .hero,#view-brain .acct-card{animation:brainGlow 7s ease-in-out infinite alternate;}@keyframes brainGlow{from{box-shadow:0 0 14px rgba(0,205,255,.08),inset 0 1px rgba(255,255,255,.03)}to{box-shadow:0 0 22px rgba(0,205,255,.15),0 0 28px rgba(130,75,255,.08),inset 0 1px rgba(255,255,255,.04)}}}
+html[data-theme="light"] #view-brain{background:radial-gradient(ellipse at 50% 0%,rgba(0,190,220,.10),transparent 45%),#f3f5ff;}
+html[data-theme="light"] #view-brain .hero,html[data-theme="light"] #view-brain .acct-card{background:linear-gradient(140deg,#101c3c,#211647)!important;color:#f4fbff;}
+
 </style>
 
 <meta name="TYGA_STARTUP_EMERGENCY_V38" content="1"><script id="tygaEmergencyBoot">
