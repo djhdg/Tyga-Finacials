@@ -24,6 +24,16 @@ assert.match(rules, /documentId == 'news:cache' && request\.auth != null/,
   'Authenticated users may read the shared news cache.');
 assert.doesNotMatch(rules, /documentId == 'news:cache' && request\.auth != null\) \|\| isAdmin\(\)/,
   'Ordinary authenticated users must not write the shared news cache.');
+assert.match(rules, /documentId == 'auth:admin'[\\s\\S]*?!exists\\(adminRecordPath\\(\\)\\)[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
+  'First admin creation must be authenticated, single-use, and bind ownerUid to the caller.');
+assert.match(rules, /documentId == 'auth:admin'[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
+  'Admin updates must preserve ownership.');
+assert.match(rules, /allow delete: if documentId != 'auth:admin' && isAdmin\\(\\)/,
+  'The root admin identity cannot be deleted through client Firestore rules.');
+assert.match(rules, /request\\.resource\\.data\\.diff\\(resource\\.data\\)\\.affectedKeys\\(\\)[\\s\\S]*?hasOnly\\(\\['used', 'usedBy', 'usedByUid', 'usedAt'\\]\\)/,
+  'A user may only consume an unused passcode without changing its other fields.');
+assert.match(rules, /resource\\.data\\.ownerUid == request\\.auth\\.uid[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
+  'A user cannot transfer ownership of their profile document.');
 assert.match(rules, /documentId != 'auth:admin'/,
   'General admin writes must not bypass the root admin owner UID check.');
 
