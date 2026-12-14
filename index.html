@@ -1761,7 +1761,7 @@ function computeLiquidityStructureSignal(cands, htf){
   if(!Array.isArray(cands)||cands.length<45)return neutral('Building candle history');
   const h1=htf&&htf.candles1h?htf.candles1h:[];
   if(h1.length<30)return neutral('Waiting for 1H structure data');
-  const swings=findSwings(cands,2),hs=findSwings(h1,2),last=cands.at(-1),prior=cands.slice(-35,-5);
+  const hs=findSwings(h1,2),last=cands.at(-1),prior=cands.slice(-35,-5);
   const hh=hs.highs.filter(x=>x.idx<h1.length-3),hl=hs.lows.filter(x=>x.idx<h1.length-3);
   let bias='neu';
   if(hh.length>=2&&hl.length>=2){
@@ -1771,23 +1771,27 @@ function computeLiquidityStructureSignal(cands, htf){
   }
   const rh=Math.max(...prior.map(c=>c.high)),rl=Math.min(...prior.map(c=>c.low));
   let sweep='neu',sweepLabel='No recent liquidity sweep',sweepExtreme=null;
-  for(const c of cands.slice(-5,-1)){
+  for(const c of cands.slice(-6,-1)){
     if(c.low<rl&&c.close>rl){sweep='bull';sweepExtreme=c.low;sweepLabel='Sell-side liquidity swept and reclaimed at '+rl.toPrecision(7);}
     else if(c.high>rh&&c.close<rh){sweep='bear';sweepExtreme=c.high;sweepLabel='Buy-side liquidity swept and reclaimed at '+rh.toPrecision(7);}
   }
-  const avg=prior.reduce((s,c)=>s+Math.abs(c.close-c.open),0)/prior.length,body=Math.abs(last.close-last.open);
-  const upBreak=swings.highs.length&&last.close>swings.highs.at(-1).price;
-  const dnBreak=swings.lows.length&&last.close<swings.lows.at(-1).price;
-  let disp='neu',dispLabel='No displacement break confirmed';
-  if(last.close>last.open&&body>avg*1.35&&upBreak){disp='bull';dispLabel='Bullish displacement closed above latest swing high';}
-  if(last.close<last.open&&body>avg*1.35&&dnBreak){disp='bear';dispLabel='Bearish displacement closed below latest swing low';}
-  let gap=null;
-  for(let i=cands.length-1;i>=Math.max(2,cands.length-12);i--){
-    const a=cands[i-2],z=cands[i];
-    if(disp==='bull'&&a.high<z.low){gap={side:'bull',low:a.high,high:z.low};break;}
-    if(disp==='bear'&&a.low>z.high){gap={side:'bear',low:z.high,high:a.low};break;}
+  const structureCandles=cands.slice(0,-1),swings=findSwings(structureCandles,2);
+  const avg=prior.reduce((sum,c)=>sum+Math.abs(c.close-c.open),0)/prior.length;
+  let disp='neu',dispLabel='No recent displacement break confirmed';
+  for(const c of cands.slice(-4,-1)){
+    const body=Math.abs(c.close-c.open);
+    const up=swings.highs.length&&c.close>swings.highs.at(-1).price;
+    const dn=swings.lows.length&&c.close<swings.lows.at(-1).price;
+    if(c.close>c.open&&body>avg*1.35&&up){disp='bull';dispLabel='Bullish displacement closed above latest swing high';}
+    if(c.close<c.open&&body>avg*1.35&&dn){disp='bear';dispLabel='Bearish displacement closed below latest swing low';}
   }
-  let retest='neu',retestLabel='Waiting for a fresh imbalance retest';
+  let gap=null;
+  for(let i=cands.length-2;i>=Math.max(2,cands.length-14);i--){
+    const x=cands[i-2],z=cands[i];
+    if(disp==='bull'&&x.high<z.low){gap={side:'bull',low:x.high,high:z.low};break;}
+    if(disp==='bear'&&x.low>z.high){gap={side:'bear',low:z.high,high:x.low};break;}
+  }
+  let retest='neu',retestLabel='Waiting for a fresh displacement imbalance retest';
   if(gap){
     const touched=last.low<=gap.high&&last.high>=gap.low;
     const held=gap.side==='bull'?last.close>gap.low:last.close<gap.high;
