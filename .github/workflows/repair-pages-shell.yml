@@ -1,6 +1,8 @@
 name: Startup recovery validation
+
 on:
   workflow_dispatch:
+
 jobs:
   validate:
     runs-on: ubuntu-latest
