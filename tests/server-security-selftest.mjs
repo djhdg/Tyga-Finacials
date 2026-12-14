@@ -20,6 +20,10 @@ assert.match(rules, /data\.keys\(\)\.hasAny\(\['ownerUid'\]\)/,
   'An existing ownerUid must take precedence over legacy embedded-UID fallback.');
 assert.match(rules, /!get\(adminRecordPath\(\)\)\.data\.keys\(\)\.hasAny\(\['ownerUid'\]\)/,
   'Legacy embedded-UID fallback is permitted only when ownerUid is absent.');
+assert.match(rules, /documentId == 'news:cache' && request\.auth != null/,
+  'Authenticated users may read the shared news cache.');
+assert.doesNotMatch(rules, /documentId == 'news:cache' && request\.auth != null\) \|\| isAdmin\(\)/,
+  'Ordinary authenticated users must not write the shared news cache.');
 assert.match(rules, /documentId != 'auth:admin'/,
   'General admin writes must not bypass the root admin owner UID check.');
 
