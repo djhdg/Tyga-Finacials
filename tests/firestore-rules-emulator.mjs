@@ -73,7 +73,8 @@ try {
 
   // Passcodes can be fetched only while unused, and consumption is narrowly scoped.
   await assertSucceeds(getDoc(doc(userADb, 'tyga_auth_codes/code-a')));
-  // Any signed-in registrant may validate a code they were given; unused codes are not listable.\n  await assertSucceeds(getDoc(doc(userBDb, 'tyga_auth_codes/code-a')));
+  // Any signed-in registrant may validate a code they were given; unused codes are not listable.
+  await assertSucceeds(getDoc(doc(userBDb, 'tyga_auth_codes/code-a')));
   await assertFails(getDocs(collection(userADb, 'tyga_auth_codes')));
   await assertSucceeds(updateDoc(doc(userADb, 'tyga_auth_codes/code-a'), {
     used: true,
@@ -81,7 +82,8 @@ try {
     usedBy: 'user-a',
     usedAt: 'emulator-test'
   }));
-  await assertFails(getDoc(doc(userADb, 'tyga_auth_codes/code-a')));\n  await assertFails(getDoc(doc(userBDb, 'tyga_auth_codes/code-a')));
+  await assertFails(getDoc(doc(userADb, 'tyga_auth_codes/code-a')));
+  await assertFails(getDoc(doc(userBDb, 'tyga_auth_codes/code-a')));
   await assertFails(updateDoc(doc(userADb, 'tyga_auth_codes/code-a'), {
     code: 'REPLACED-CODE'
   }));
