@@ -2474,7 +2474,7 @@ function renderInner(){
   const bullCount=votes.filter(v=>v==='bull').length, bearCount=votes.filter(v=>v==='bear').length;
   const score=bullCount-bearCount;
   const confidence=Math.round((Math.max(bullCount,bearCount)/4)*100);
-  const call=signal.setup&&signal.setup.direction==='bull'?'BUY':signal.setup&&signal.setup.direction==='bear'?'SELL':'WAIT';
+  let call=signal.setup&&signal.setup.direction==='bull'?'BUY':signal.setup&&signal.setup.direction==='bear'?'SELL':'WAIT';
 
   const blackout = checkNewsBlackout(symMeta ? symMeta.ccy : []);
   document.getElementById('newsBlackout').innerHTML = blackout.active
