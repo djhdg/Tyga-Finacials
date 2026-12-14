@@ -32,8 +32,10 @@ assert.ok(
   rules.includes("documentId == 'auth:admin'\n        && isAdmin()\n        && request.resource.data.ownerUid == request.auth.uid"),
   'Admin updates must preserve ownership.'
 );
-assert.match(rules, /allow delete: if documentId != 'auth:admin' && isAdmin\\(\\)/,
-  'The root admin identity cannot be deleted through client Firestore rules.');
+assert.ok(
+  rules.includes("allow delete: if documentId != 'auth:admin' && isAdmin();"),
+  'The root admin identity cannot be deleted through client Firestore rules.'
+);
 assert.match(rules, /request\\.resource\\.data\\.diff\\(resource\\.data\\)\\.affectedKeys\\(\\)[\\s\\S]*?hasOnly\\(\\['used', 'usedBy', 'usedByUid', 'usedAt'\\]\\)/,
   'A user may only consume an unused passcode without changing its other fields.');
 assert.match(rules, /resource\\.data\\.ownerUid == request\\.auth\\.uid[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
