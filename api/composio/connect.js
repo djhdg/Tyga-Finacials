@@ -1,4 +1,4 @@
-import { getComposio } from '../../lib/composio.js';
+import { getComposio, composioConfigured } from '../../lib/composio.js';
 import { verifyFirebaseUser } from '../../lib/verify-firebase-user.js';
 
 const ALLOWED_TOOLKITS = new Set(['gmail']);
@@ -14,6 +14,7 @@ export default async function handler(req, res) {
     if (!ALLOWED_TOOLKITS.has(toolkit)) {
       return res.status(400).json({ ok: false, error: 'This toolkit is not enabled for Tyga yet.' });
     }
+    if (!composioConfigured()) return res.status(503).json({ ok: false, error: 'Composio is not configured on the server.' });
     const composio = getComposio();
     const session = await composio.sessions.create(user.uid, {
       toolkits: [toolkit],
