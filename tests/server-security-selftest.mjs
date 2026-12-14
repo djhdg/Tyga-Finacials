@@ -16,6 +16,10 @@ assert.match(rules, /match \/tyga_auth_codes\/{codeId}/);
 assert.match(rules, /match \/tyga_auth_users\/{userId}/);
 assert.match(rules, /allow list: if isAdmin\(\)/);
 assert.match(rules, /request\.resource\.data\.usedByUid == request\.auth\.uid/);
+assert.match(rules, /data\.keys\(\)\.hasAny\(\['ownerUid'\]\)/,
+  'An existing ownerUid must take precedence over legacy embedded-UID fallback.');
+assert.match(rules, /!get\(adminRecordPath\(\)\)\.data\.keys\(\)\.hasAny\(\['ownerUid'\]\)/,
+  'Legacy embedded-UID fallback is permitted only when ownerUid is absent.');
 assert.match(rules, /documentId != 'auth:admin'/,
   'General admin writes must not bypass the root admin owner UID check.');
 
