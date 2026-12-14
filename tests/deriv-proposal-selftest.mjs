@@ -27,7 +27,7 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: 'deriv-proposal-execution.js' });
 const ws = new MockWebSocket();
 context.window.tradingWs = ws;
-await new Promise(resolve => setTimeout(resolve, 10));
+await new Promise(resolve => setTimeout(resolve, 300));
 
 ws.send(JSON.stringify({ buy:'1', price:2, parameters:{
   amount:2,basis:'stake',contract_type:'MULTUP',currency:'USD',multiplier:100,symbol:'frxEURUSD'
