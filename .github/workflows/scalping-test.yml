@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm install
       - run: node --check scalping-strategies.js
       - run: node --check scalping-quality.js
       - run: node --check scalping-analytics.js
@@ -27,7 +28,4 @@ jobs:
       - run: node --check api/composio/status.js
       - run: node --check lib/verify-firebase-user.js
       - run: node --check composio.js
-      - run: node tests/trading-safety-selftest.mjs
-      - run: node tests/deriv-proposal-selftest.mjs
-      - run: node tests/scalping-selftest.mjs
-      - run: node tests/server-security-selftest.mjs
+      - run: npm test

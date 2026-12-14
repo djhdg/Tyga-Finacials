@@ -6,9 +6,15 @@
     "node": ">=22.22.3"
   },
   "scripts": {
-    "test": "node tests/trading-safety-selftest.mjs && node tests/deriv-proposal-selftest.mjs && node tests/scalping-selftest.mjs && node tests/server-security-selftest.mjs"
+    "test": "node tests/trading-safety-selftest.mjs && node tests/deriv-proposal-selftest.mjs && node tests/scalping-selftest.mjs && node tests/server-security-selftest.mjs && npm run test:firestore",
+    "test:firestore": "firebase emulators:exec --only firestore --project demo-tyga-financials \"node tests/firestore-rules-emulator.mjs\""
   },
   "dependencies": {
     "@composio/core": "^0.34.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^14.0.0"
   }
 }
