@@ -934,16 +934,15 @@ async function doRegister(){
   const p = document.getElementById('r_pass').value;
   if(!code || !u || p.length<6){ authMsg('Fill in the passcode, username, and a 6+ char password.'); return; }
   if(!fbReady){ authMsg('Firebase isn\'t available right now — try again in a moment.'); return; }
-  let codeEntry;
-  try{ codeEntry = await getAuthCode(code); }
-  catch(e){ authMsg('Could not verify that passcode. Check the code and try again.'); return; }
-  if(!codeEntry){ authMsg('That passcode was not found or has already been used.'); return; }
-  if(codeEntry.used){ authMsg('That passcode has already been used.'); return; }
   try{
-    // createUserWithEmailAndPassword also signs the account in immediately, and rejects
-    // duplicate usernames on its own (same username -> same derived email -> already-in-use).
+    // Firebase sign-in is needed before Firestore permits even a single-document
+    // passcode lookup. The transaction below still performs the authoritative
+    // one-time check and consumes the code atomically.
     const cred = await firebase.auth().createUserWithEmailAndPassword(emailFor(u), p);
     try{
+      const codeEntry = await getAuthCode(code);
+      if(!codeEntry) throw new Error('PASSCODE_NOT_FOUND');
+      if(codeEntry.used) throw new Error('PASSCODE_USED');
       await registerAuthProfile(code, {u, uid:cred.user.uid, createdAt:Date.now(), lastLogin:Date.now(), code});
     }catch(registrationError){
       try{ await cred.user.delete(); }catch(_){}
@@ -955,6 +954,7 @@ async function doRegister(){
   }catch(e){
     if(e && e.message==='PASSCODE_USED') authMsg('That passcode has already been used.');
     else if(e && e.message==='PASSCODE_NOT_FOUND') authMsg('That passcode was not found.');
+    else if(e && e.code==='permission-denied') authMsg('Passcode verification was blocked by Firestore rules. Contact the admin.');
     else authMsg(authErrorMessage(e));
   }
 }
