@@ -4,52 +4,74 @@ service cloud.firestore {
     function adminRecordPath() {
       return /databases/$(database)/documents/tyga_data/auth:admin;
     }
-
-    function isExistingAdmin() {
+    function isAdmin() {
       return request.auth != null
+        && exists(adminRecordPath())
         && (
-          resource.data.ownerUid == request.auth.uid
+          get(adminRecordPath()).data.ownerUid == request.auth.uid
           || (
-            resource.data.value is string
-            && resource.data.value.matches('.*"uid":"' + request.auth.uid + '".*')
+            get(adminRecordPath()).data.value is string
+            && get(adminRecordPath()).data.value.matches('.*"uid":"' + request.auth.uid + '".*')
           )
         );
     }
 
-    // Each user's private application data is isolated by Firebase Auth UID.
     match /users/{userId}/private/{documentId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // The admin identity is the root of the legacy shared-auth model.
-    // It may be created only once, by the authenticated account whose UID is
-    // recorded in the document. Existing legacy records can be upgraded by
-    // their current UID owner on the next admin write.
+    // The admin identity is intentionally readable before login so the UI can
+    // distinguish first-run setup from an existing installation.
     match /tyga_data/{documentId} {
-      allow read: if documentId == 'auth:admin' || request.auth != null;
+      allow read: if documentId == 'auth:admin'
+        || (documentId == 'news:cache' && request.auth != null)
+        || isAdmin();
+      allow create: if (
+        documentId == 'auth:admin'
+        && request.auth != null
+        && !exists(adminRecordPath())
+        && request.resource.data.ownerUid == request.auth.uid
+      ) || (documentId == 'news:cache' && request.auth != null) || isAdmin();
+      allow update: if (
+        documentId == 'auth:admin'
+        && isAdmin()
+        && request.resource.data.ownerUid == request.auth.uid
+      ) || (documentId == 'news:cache' && request.auth != null) || isAdmin();
+      allow delete: if documentId != 'auth:admin' && isAdmin();
+    }
 
-      allow create: if request.auth != null && (
-        documentId != 'auth:admin'
-        || (
-          !exists(adminRecordPath())
-          && request.resource.data.ownerUid == request.auth.uid
-        )
-      );
-
-      allow update: if request.auth != null && (
-        documentId != 'auth:admin'
-        || (
-          isExistingAdmin()
-          && request.resource.data.ownerUid == request.auth.uid
-        )
-      );
-
-      allow delete: if request.auth != null && (
-        documentId != 'auth:admin' || isExistingAdmin()
+    // Legacy shared arrays are admin-only. New registrations use per-record
+    // documents below, so one signed-in user cannot enumerate all passcodes
+    // or other users' profiles.
+    match /tyga_auth_codes/{codeId} {
+      allow get: if isAdmin() || (request.auth != null && resource.data.used == false);
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.auth != null
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.usedByUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['used', 'usedBy', 'usedByUid', 'usedAt'])
       );
     }
 
-    // Deny all paths not explicitly covered above.
+    match /tyga_auth_users/{userId} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow list: if isAdmin();
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isAdmin() || (
+        request.auth != null
+        && request.auth.uid == userId
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
