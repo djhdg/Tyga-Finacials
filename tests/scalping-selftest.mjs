@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../scalping-strategies.js',import.meta.url),'utf8');
-const context={window:{},console}; vm.createContext(context); vm.runInContext(source,context,{filename:'scalping-strategies.js'});
+const context={window:{},console,document:{readyState:'loading',addEventListener(){}}}; vm.createContext(context); vm.runInContext(source,context,{filename:'scalping-strategies.js'});
 const api=context.window.TygaScalper;
 if(!api?.backtest||!api?.strategies) throw new Error('TygaScalper API missing');
 const candles=[]; let p=100;

@@ -21,4 +21,5 @@ jobs:
       - run: node --check execution-controls.js
       - run: node --check trading-safety.js
       - run: node --check execution-guard.js
+      - run: node tests/trading-safety-selftest.mjs
       - run: node tests/scalping-selftest.mjs
