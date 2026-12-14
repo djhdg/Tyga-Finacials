@@ -1753,6 +1753,59 @@ function computeADX(cands, period=14){
   return adx;
 }
 
+/* ---- Unified Market Structure + Liquidity engine ---- */
+function computeLiquidityStructureSignal(cands, htf){
+  const neutral=label=>({votes:['neu','neu','neu','neu'],meterLabels:['HTF BIAS','SWEEP','DISPLACE','RETEST'],levels:null,cardItems:[
+    {name:'Higher-timeframe structure',val:label,vote:'neu'},
+    {name:'Liquidity sweep',val:'Waiting for a confirmed stop-run and reclaim',vote:'neu'},
+    {name:'Displacement + structure break',val:'Waiting for a decisive close through a swing',vote:'neu'},
+    {name:'Imbalance retest',val:'Waiting for price to revisit the entry zone',vote:'neu'}],setup:null});
+  if(!Array.isArray(cands)||cands.length<45)return neutral('Building candle history');
+  const h1=htf&&htf.candles1h?htf.candles1h:[];
+  if(h1.length<30)return neutral('Waiting for 1H structure data');
+  const swings=findSwings(cands,2),hs=findSwings(h1,2),last=cands.at(-1),prior=cands.slice(-35,-5);
+  const hh=hs.highs.filter(x=>x.idx<h1.length-3),hl=hs.lows.filter(x=>x.idx<h1.length-3);
+  let bias='neu';
+  if(hh.length>=2&&hl.length>=2){
+    const up=hh.at(-1).price>hh.at(-2).price&&hl.at(-1).price>hl.at(-2).price;
+    const dn=hh.at(-1).price<hh.at(-2).price&&hl.at(-1).price<hl.at(-2).price;
+    bias=up?'bull':dn?'bear':'neu';
+  }
+  const rh=Math.max(...prior.map(c=>c.high)),rl=Math.min(...prior.map(c=>c.low));
+  let sweep='neu',sweepLabel='No recent liquidity sweep',sweepExtreme=null;
+  for(const c of cands.slice(-5,-1)){
+    if(c.low<rl&&c.close>rl){sweep='bull';sweepExtreme=c.low;sweepLabel='Sell-side liquidity swept and reclaimed at '+rl.toPrecision(7);}
+    else if(c.high>rh&&c.close<rh){sweep='bear';sweepExtreme=c.high;sweepLabel='Buy-side liquidity swept and reclaimed at '+rh.toPrecision(7);}
+  }
+  const avg=prior.reduce((s,c)=>s+Math.abs(c.close-c.open),0)/prior.length,body=Math.abs(last.close-last.open);
+  const upBreak=swings.highs.length&&last.close>swings.highs.at(-1).price;
+  const dnBreak=swings.lows.length&&last.close<swings.lows.at(-1).price;
+  let disp='neu',dispLabel='No displacement break confirmed';
+  if(last.close>last.open&&body>avg*1.35&&upBreak){disp='bull';dispLabel='Bullish displacement closed above latest swing high';}
+  if(last.close<last.open&&body>avg*1.35&&dnBreak){disp='bear';dispLabel='Bearish displacement closed below latest swing low';}
+  let gap=null;
+  for(let i=cands.length-1;i>=Math.max(2,cands.length-12);i--){
+    const a=cands[i-2],z=cands[i];
+    if(disp==='bull'&&a.high<z.low){gap={side:'bull',low:a.high,high:z.low};break;}
+    if(disp==='bear'&&a.low>z.high){gap={side:'bear',low:z.high,high:a.low};break;}
+  }
+  let retest='neu',retestLabel='Waiting for a fresh imbalance retest';
+  if(gap){
+    const touched=last.low<=gap.high&&last.high>=gap.low;
+    const held=gap.side==='bull'?last.close>gap.low:last.close<gap.high;
+    if(touched&&held){retest=gap.side;retestLabel=(gap.side==='bull'?'Bullish':'Bearish')+' fair-value-gap retest held';}
+    else retestLabel='FVG '+gap.low.toPrecision(7)+' – '+gap.high.toPrecision(7)+' · awaiting retest';
+  }
+  const votes=[bias,sweep,disp,retest],dir=bias!=='neu'&&bias===sweep&&sweep===disp&&disp===retest?bias:'neu';
+  return {votes,meterLabels:['HTF BIAS','SWEEP','DISPLACE','RETEST'],levels:[{price:rh,type:'res'},{price:rl,type:'sup'}],
+    cardItems:[
+      {name:'Higher-timeframe market structure',val:bias==='bull'?'1H bullish swing sequence':bias==='bear'?'1H bearish swing sequence':'1H structure mixed / unconfirmed',vote:bias},
+      {name:'Liquidity sweep',val:sweepLabel,vote:sweep},
+      {name:'Displacement + break of structure',val:dispLabel,vote:disp},
+      {name:'Fair value gap retest',val:retestLabel,vote:retest}],
+    setup:dir==='neu'?null:{direction:dir,zone:gap,sweepExtreme,liquidityTarget:dir==='bull'?rh:rl}};
+}
+
 /* ---- Structure / Break-of-Structure + Support-Resistance strategy (Boom/Crash/Jump) ---- */
 function findSwings(cands, lookback=2){
   const highs=[], lows=[];
@@ -2375,8 +2428,7 @@ function computeAMD(cands){
 }
 
 function strategyLabel(type){
-  const labels = {structure:'BOS+S/R', amd:'AMD', goldrange:'Asian Range Breakout', trendpullback:'Trend+Pullback', crt:'CRT', 'sessionrev-syn':'Session Reversal', 'sessionrev-fx':'Session Reversal', proscalper:'Pro Scalper (Kalman)', institutional:'Institutional Confluence'};
-  return labels[type] || 'Confluence';
+  return 'Market Structure + Liquidity';
 }
 function render(){
   try{
@@ -2409,48 +2461,20 @@ function renderInner(){
   const closes=candles.map(c=>c.close);
   const last=closes[closes.length-1], prev=closes[closes.length-2];
   const change=((last-prev)/prev*100);
-  const symMeta = [...FX,...METALS,...CRYPTO,...COMMODITIES,...INDICES,...SYN].find(x=>x.sym===currentSymbol);
-  const isSynthetic = symMeta && symMeta.cat; // vol/vol1s/boom/crash/jump all carry a cat field
-  const isForex = FX.includes(symMeta);
-  let strategyType = symMeta ? symMeta.strategy : 'confluence';
-  if(isSynthetic && synStrategyOverride==='crt') strategyType = 'crt';
-  else if(isSynthetic && synStrategyOverride==='sessionrev') strategyType = 'sessionrev-syn';
-  else if(isForex && fxStrategyOverride==='sessionrev') strategyType = 'sessionrev-fx';
-  else if(!isSynthetic && !isForex && strategyType==='trendpullback' && otherStrategyOverride==='proscalper') strategyType = 'proscalper';
-  else if(!isSynthetic && !isForex && strategyType==='trendpullback' && otherStrategyOverride==='institutional') strategyType = 'institutional';
-
-  document.getElementById('price').textContent=formatPrice(last, currentSymbol);
-  const deltaEl=document.getElementById('priceDelta');
-  deltaEl.textContent=(change>=0?'+':'')+change.toFixed(3)+'%';
-  deltaEl.className='price-delta '+(change>=0?'up':'down');
-  const activeTab=document.querySelector('.tab.active');
-  const symLabel = activeTab ? activeTab.dataset.name : currentSymbol;
-  document.getElementById('symName').textContent = symLabel;
-  document.getElementById('chartSymName').textContent = symLabel;
-  const pillText = {structure:'BOS + S/R STRATEGY', amd:'AMD STRATEGY', goldrange:'ASIAN RANGE BREAKOUT', trendpullback:'TREND + PULLBACK', crt:'CRT STRATEGY', 'sessionrev-syn':'SESSION REVERSAL', 'sessionrev-fx':'SESSION REVERSAL', proscalper:'PRO SCALPER (KALMAN)', institutional:'INSTITUTIONAL CONFLUENCE'};
-  const pillColors = {structure:'var(--purple)', amd:'var(--gold)', goldrange:'var(--orange)', trendpullback:'var(--gold)', crt:'var(--pink)', 'sessionrev-syn':'var(--cyan)', 'sessionrev-fx':'var(--cyan)', proscalper:'var(--blue)', institutional:'var(--purple)'};
-  const pillEl = document.getElementById('strategyPill');
-  pillEl.textContent = pillText[strategyType] || 'STRATEGY';
-  const pillColor = pillColors[strategyType] || 'var(--gold)';
-  pillEl.style.color = pillColor; pillEl.style.borderColor = pillColor;
-
-  const needsHTF = strategyType==='goldrange' || strategyType==='trendpullback' || strategyType==='crt' || strategyType==='sessionrev-syn' || strategyType==='sessionrev-fx';
-  if(needsHTF) ensureHTF(currentSymbol); // keeps 1H/daily context warm in the background; uses cache if fresh
-  const htf = needsHTF ? (htfCache[currentSymbol] || null) : null;
-  const signal = strategyType==='structure' ? computeStructureSignal(candles)
-    : strategyType==='amd' ? computeAMD(candles)
-    : strategyType==='goldrange' ? computeGoldRangeSignal(candles, htf)
-    : strategyType==='crt' ? computeCRTSignal(candles, htf)
-    : strategyType==='sessionrev-syn' ? computeSessionReversal(candles, htf, [9,11,15,18,20])
-    : strategyType==='sessionrev-fx' ? computeSessionReversal(candles, htf, [7,13,16])
-    : strategyType==='proscalper' ? computeProScalper(candles)
-    : strategyType==='institutional' ? computeInstitutionalConfluence(candles)
-    : computeTrendPullback(candles, htf);
+  const symMeta=[...FX,...METALS,...CRYPTO,...COMMODITIES,...INDICES,...SYN].find(x=>x.sym===currentSymbol);
+  const strategyType='liquidity';
+  document.getElementById('price').textContent=formatPrice(last,currentSymbol);
+  const deltaEl=document.getElementById('priceDelta');deltaEl.textContent=(change>=0?'+':'')+change.toFixed(3)+'%';deltaEl.className='price-delta '+(change>=0?'up':'down');
+  const activeTab=document.querySelector('.tab.active'),symLabel=activeTab?activeTab.dataset.name:currentSymbol;
+  document.getElementById('symName').textContent=symLabel;document.getElementById('chartSymName').textContent=symLabel;
+  const pillEl=document.getElementById('strategyPill');pillEl.textContent='MARKET STRUCTURE + LIQUIDITY';pillEl.style.color='var(--gold)';pillEl.style.borderColor='var(--gold)';
+  ensureHTF(currentSymbol);const htf=htfCache[currentSymbol]||null;
+  const signal=computeLiquidityStructureSignal(candles,htf);
   const votes = signal.votes;
   const bullCount=votes.filter(v=>v==='bull').length, bearCount=votes.filter(v=>v==='bear').length;
   const score=bullCount-bearCount;
   const confidence=Math.round((Math.max(bullCount,bearCount)/4)*100);
-  let call='WAIT'; if(score>=3) call='BUY'; else if(score<=-3) call='SELL'; // require 3/4 agreement
+  const call=signal.setup&&signal.setup.direction==='bull'?'BUY':signal.setup&&signal.setup.direction==='bear'?'SELL':'WAIT';
 
   const blackout = checkNewsBlackout(symMeta ? symMeta.ccy : []);
   document.getElementById('newsBlackout').innerHTML = blackout.active
@@ -2482,9 +2506,7 @@ function renderInner(){
     drawChart(candles, {call, entry:pos.entry, sl:pos.sl, tps:[pos.tp1,pos.tp2,pos.tp3,pos.tp4], overlay, pos});
   } else {
     // No open position on this symbol — evaluate fresh, and only ever open ONE new position per fresh BUY/SELL.
-    const adxVal = computeADX(candles, 14);
-    const isChop = adxVal!=null && adxVal < 20;
-    if(isChop && call!=='WAIT'){ call='WAIT'; }
+    const adxVal=null;const isChop=false;
 
     if(blackout.active && call!=='WAIT'){
       if(!newsBlackoutActive) fireAlert('NEWS');
@@ -2496,8 +2518,8 @@ function renderInner(){
     callEl.textContent = call==='WAIT' ? (blackout.active? 'NEWS CAUTION' : 'WAIT — LOW CONFLUENCE') : call+' — OPENING';
     callEl.className='call '+call;
     document.getElementById('confText').textContent = call==='WAIT'
-      ? (blackout.active ? 'Trading paused near scheduled news' : isChop ? `Choppy market (ADX ${adxVal.toFixed(1)}) — signal filtered` : `Indicators disagree (${confidence}% max agreement)`)
-      : `${confidence}% agreement · ${strategyLabel(strategyType)} · ADX ${adxVal!=null?adxVal.toFixed(1):'—'}`;
+      ? (blackout.active ? 'Trading paused near scheduled news' : isChop ? `Choppy market (ADX ${adxVal.toFixed(1)}) — signal filtered` : `Liquidity sequence incomplete (${confidence}% structural alignment)`)
+      : `${confidence}% structural alignment · Market Structure + Liquidity`;
 
     const mlabels = document.querySelectorAll('#meterLabels span');
     signal.meterLabels.forEach((lbl,idx)=>{ if(mlabels[idx]) mlabels[idx].textContent = lbl; });
@@ -2507,13 +2529,11 @@ function renderInner(){
     renderCards(signal.cardItems);
 
     if(call==='BUY' || call==='SELL'){
-      const lv = strategyType==='goldrange' && signal.asianRange
-        ? computeGoldLevels(call, last, signal.asianRange)
-        : computeLevels(call, last, currentSymbol);
+      const lv=computeLevels(call,last,currentSymbol);
       const newPos = {
         call, entry:last, sl:lv.sl, tp1:lv.tp1, tp2:lv.tp2, tp3:lv.tp3, tp4:lv.tp4, dp:lv.dp, atrVal:lv.atrVal,
         openedAt:Date.now(), tpHit:0, votes, meterLabels:signal.meterLabels, cardItems:signal.cardItems,
-        strategyType, srLevels:signal.levels||null, status:'open', symbolName:symLabel, granularity:currentGranularity,
+        strategyType:'liquidity', srLevels:signal.levels||null, status:'open', symbolName:symLabel, granularity:currentGranularity,
         _riskUsd: riskAmount(),
       };
       openPositions[currentSymbol]=newPos;
