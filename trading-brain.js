@@ -18,8 +18,11 @@ async function scanMarkets(){
   for(const x of c.slice(-5,-1)){if(x.low<rl&&x.close>rl)sweep='BULLISH';else if(x.high>rh&&x.close<rh)sweep='BEARISH';}
   const avg=prior.reduce((a,x)=>a+Math.abs(x.close-x.open),0)/prior.length,body=Math.abs(last.close-last.open),up=p.hi.length&&last.close>p.hi.at(-1),dn=p.lo.length&&last.close<p.lo.at(-1);
   const displacement=last.close>last.open&&body>avg*1.35&&up?'BULLISH':last.close<last.open&&body>avg*1.35&&dn?'BEARISH':'WAIT';
-  const direction=bias===sweep&&sweep===displacement&&bias!=='WAIT'?bias:'WAIT';
-  return{name:s.replace('USDT',''),symbol:s,chain:'Binance · 15m / 1h',detail:'1H '+bias+' · sweep '+sweep+' · displacement '+displacement,score:direction==='WAIT'?0:100,signal:direction,price:last.close,mode:'Established Markets'};
+  let gap=null;
+  for(let i=c.length-2;i>=Math.max(2,c.length-14);i--){const x=c[i-2],z=c[i];if(displacement==='BULLISH'&&x.high<z.low){gap={side:'BULLISH',low:x.high,high:z.low};break;}if(displacement==='BEARISH'&&x.low>z.high){gap={side:'BEARISH',low:z.high,high:x.low};break;}}
+  const retest=gap&&last.low<=gap.high&&last.high>=gap.low&&(gap.side==='BULLISH'?last.close>gap.low:last.close<gap.high)?gap.side:'WAIT';
+  const direction=bias===sweep&&sweep===displacement&&displacement===retest&&bias!=='WAIT'?bias:'WAIT';
+  return{name:s.replace('USDT',''),symbol:s,chain:'Binance · 15m / 1h',detail:'1H '+bias+' · sweep '+sweep+' · displacement '+displacement+' · FVG retest '+retest,score:direction==='WAIT'?0:100,signal:direction,price:last.close,mode:'Established Markets'};
  }));
  state.rows=rs.sort((a,b)=>b.score-a.score);render(state.rows);status('Structure scan updated · '+rs.length+' markets');log('Market Structure + Liquidity scan complete');
 }
