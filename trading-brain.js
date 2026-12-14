@@ -156,7 +156,7 @@
   function openPaper(){
     const i=Number($('paperCandidate')?.value),r=paper.rows[i],stake=Number($('paperStake')?.value),side=$('paperSide')?.value;
     if(!r||!Number.isFinite(Number(r.price))||Number(r.price)<=0){$('paperMessage').textContent='Choose a scanner result with a valid live price.';return;}
-    if(!Number.isFinite(stake)||stake<=0||stake>paper.equity){$('paperMessage').textContent='Stake must be greater than zero and no larger than virtual equity.';return;}
+    const reserved=paper.trades.filter(t=>t.status==='OPEN').reduce((a,t)=>a+t.stake,0);\n    if(!Number.isFinite(stake)||stake<=0||stake+reserved>paper.equity){$('paperMessage').textContent='Stake must be positive and total open stakes cannot exceed virtual equity.';return;}
     const trade={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),symbol:r.name||r.symbol,side,entry:Number(r.price),mark:Number(r.price),stake,openedAt:Date.now(),status:'OPEN'};
     paper.trades.unshift(trade);savePaper();renderPaper();
     $('paperMessage').textContent='Paper position opened at '+fmt(trade.entry)+'. No real order was sent.';
