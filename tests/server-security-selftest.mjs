@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [rules, index, telegram, telegramApi, verifier, composioApi, composioUi, composioLib] = await Promise.all([
+  readFile(new URL('../firestore.rules', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../telegram.js', import.meta.url), 'utf8'),
+  readFile(new URL('../api/telegram/send.js', import.meta.url), 'utf8'),
+  readFile(new URL('../lib/verify-firebase-user.js', import.meta.url), 'utf8'),
+  readFile(new URL('../api/composio/connect.js', import.meta.url), 'utf8'),
+  readFile(new URL('../composio.js', import.meta.url), 'utf8'),
+  readFile(new URL('../lib/composio.js', import.meta.url), 'utf8')
+]);
+
+assert.match(rules, /match \/tyga_auth_codes\/{codeId}/);
+assert.match(rules, /match \/tyga_auth_users\/{userId}/);
+assert.match(rules, /allow list: if isAdmin\(\)/);
+assert.match(rules, /request\.resource\.data\.usedByUid == request\.auth\.uid/);
+assert.match(rules, /match \/\{document=\*\*\}/);
+assert.match(index, /firebase\.auth\(\)\.currentUser/);
+assert.match(index, /registerAuthProfile\(code,/);
+assert.match(index, /migrateLegacyAuthData\(\)/);
+assert.doesNotMatch(index, /storeSet\('auth:users'/);
+assert.doesNotMatch(index, /storeSet\('auth:codes'/);
+
+assert.match(telegramApi, /verifyFirebaseUser\(req\)/);
+assert.match(telegramApi, /process\.env\.TELEGRAM_BOT_TOKEN/);
+assert.match(verifier, /accounts:lookup/);
+assert.match(telegram, /\/api\/telegram\/send/);
+assert.doesNotMatch(telegram, /cfg\.token/);
+assert.doesNotMatch(telegram, /tgBotToken/);
+
+assert.match(composioApi, /verifyFirebaseUser\(req\)/);
+assert.match(composioApi, /composio\.sessions\.create|createComposioUserSession/);
+assert.match(composioApi, /ALLOWED_TOOLKITS/);
+assert.match(composioUi, /\/api\/composio\/connect/);
+assert.match(composioLib, /sessions\.create/);
+
+console.log('Server security and integration invariants passed.');
