@@ -20,15 +20,36 @@ async function ask(model, messages) {
     headers: { 'Authorization': 'Bearer ' + process.env.AI_GATEWAY_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, temperature: 0.2, messages, response_format: { type: 'json_object' } })
   });
-  if (!response.ok) throw new Error('AI Gateway request failed (' + response.status + ')');
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const payload = await response.json();
+      detail = payload.error?.message || payload.message || payload.error || '';
+      if (typeof detail !== 'string') detail = JSON.stringify(detail);
+    } catch (_) {}
+    const error = new Error('AI Gateway HTTP ' + response.status + (detail ? ': ' + String(detail).slice(0, 500) : ''));
+    error.statusCode = response.status >= 400 && response.status < 500 ? 502 : 503;
+    error.stage = 'ai_gateway';
+    throw error;
+  }
   const data = await response.json();
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!content) throw new Error('AI Gateway returned an empty response');
-  return JSON.parse(content);
+  if (!content) {
+    const error = new Error('AI Gateway returned an empty response');
+    error.stage = 'ai_gateway';
+    throw error;
+  }
+  try { return JSON.parse(content); }
+  catch (_) {
+    const error = new Error('AI Gateway returned invalid JSON');
+    error.stage = 'ai_gateway';
+    throw error;
+  }
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({ok:false,error:'Method not allowed'}); }
+  let stage = 'authentication';
   try {
     await verifyFirebaseUser(req);
     if (!process.env.AI_GATEWAY_API_KEY) return res.status(503).json({ok:false,configured:false,error:'AI Gateway is not configured. Add AI_GATEWAY_API_KEY in Vercel Project Settings → Environment Variables.'});
@@ -37,6 +58,7 @@ export default async function handler(req, res) {
     const timeframe=String(body.timeframe||'').trim().slice(0,30);
     const context=String(body.context||'').trim().slice(0,12000);
     if (!market || !context) return res.status(400).json({ok:false,error:'Choose a market and provide a market snapshot or research context.'});
+    stage = 'specialist_analysis';
     const model=process.env.AI_GATEWAY_MODEL||'openai/gpt-4.1-mini';
     const snapshot='Market: '+market+'\nTimeframe: '+(timeframe||'Not specified')+'\nUser-provided / connected snapshot:\n'+context;
     const specialistResults=await Promise.all(AGENTS.map(async ([id,name,scope])=>{
@@ -46,6 +68,7 @@ export default async function handler(req, res) {
       ]);
       return {id,name,...result};
     }));
+    stage = 'master_analysis';
     const master=await ask(model,[
       {role:'system',content:'You are TYGA MASTER AI, chief market-intelligence coordinator. Reconcile the nine specialist reports, identify agreement and disagreement, prioritize verified evidence, reject unsupported claims, and give a cautious unified assessment. Do not turn consensus into certainty. Return JSON with keys: decision (BUY, SELL, WAIT, or NOT_APPLICABLE), confidence (0-100 analysis-quality score, not win probability), executiveSummary (max 120 words), consensus (array), disagreements (array), keyRisks (array), nextChecks (array), specialistCount (number). If evidence is inadequate, decision must be WAIT. Never execute trades.'},
       {role:'user',content:JSON.stringify({snapshot,specialists:specialistResults})}
@@ -53,6 +76,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ok:true,market,timeframe,model,generatedAt:new Date().toISOString(),specialists:specialistResults,master});
   } catch(error) {
     const status=error.statusCode||500;
-    return res.status(status).json({ok:false,error:status===401?error.message:'Agent analysis failed. Check AI Gateway configuration and retry.'});
+    const message = status === 401 ? error.message : (error.message || 'Unexpected agent analysis failure');
+    console.error('[ai-agents]', { stage: error.stage || stage, status, message });
+    return res.status(status).json({ok:false,stage:error.stage||stage,error:message});
   }
 }
