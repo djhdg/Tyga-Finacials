@@ -81,8 +81,8 @@
   }
   function setMode(mode){
     state.mode=mode;
-    $('brainTokens')?.classList.toggle('active',mode==='tokens');
-    $('brainMarkets')?.classList.toggle('active',mode==='markets');
+    $('brainTokens')?.classList.toggle('sel-win',mode==='tokens');
+    $('brainMarkets')?.classList.toggle('sel-win',mode==='markets');
     render([]); setStatus(mode==='tokens'?'New-token discovery ready':'Established-market scanner ready');
   }
   function sizePosition(){
