@@ -24,9 +24,9 @@
     const n=Number($(id)?.value);
     return Number.isFinite(n) ? n : fallback;
   };
-  const connected = () => !!(window.derivExec?.authorized && window.tradingWs?.readyState===1);
-  const demoOnly = () => !!(window.derivExec?.accountInfo?.is_virtual);
-  const granularity = () => Math.max(1,Number(window.currentGranularity)||60);
+  const connected = () => !!(derivExec?.authorized && tradingWs?.readyState===1);
+  const demoOnly = () => !!(derivExec?.accountInfo?.is_virtual);
+  const granularity = () => Math.max(1,Number(currentGranularity)||60);
   const inTimeWindow = epoch => {
     if(!state.useTime) return true;
     const h=new Date(epoch*1000).getUTCHours();
@@ -59,10 +59,10 @@
     if($('ssStart')) $('ssStart').disabled=state.running;
     if($('ssStop')) $('ssStop').disabled=!state.running;
   }
-  function socket(){return window.tradingWs&&window.tradingWs.readyState===1?window.tradingWs:null;}
+  function socket(){return tradingWs&&tradingWs.readyState===1?tradingWs:null;}
   function arm(price,epoch){
     if(state.position||state.armed||!inTimeWindow(epoch)) return;
-    const step=state.pipSize||Math.pow(10,-(Number(window.decimalsFor?.(state.symbol))||2));
+    const step=state.pipSize||Math.pow(10,-(Number(decimalsFor?.(state.symbol))||2));
     state.upper=price+state.entryDist*step;
     state.lower=price-state.entryDist*step;
     state.armBar=Math.floor(epoch/granularity());
@@ -77,7 +77,7 @@
       amount:state.stake,basis:'stake',contract_type:side==='LONG'?'MULTUP':'MULTDOWN',
       currency:'USD',multiplier:state.multiplier,symbol:state.symbol
     }};
-    window.lastTradeContext={type:'multiplier',symbol:state.symbol,source:'stop-straddle'};
+    lastTradeContext={type:'multiplier',symbol:state.symbol,source:'stop-straddle'};
     window.__tygaStopStraddlePending={side,triggerPrice:price,slTicks:state.slTicks,tpTicks:state.tpTicks,trailStart:state.trailStart,trailDist:state.trailDist,useTrail:state.useTrail,pipSize:state.pipSize};
     ws.send(JSON.stringify(req));
     state.armed=false;
@@ -160,7 +160,7 @@
     readSettings();
     if(!connected()){setStatus('Deriv is not connected. Connect a DEMO account first.');return;}
     if(!demoOnly()){setStatus('Safety lock: this bot is restricted to DEMO accounts.');return;}
-    if(!window.currentSymbol){setStatus('Select a market first.');return;}
+    if(!currentSymbol){setStatus('Select a market first.');return;}
     state.symbol=window.currentSymbol;
     state.running=true;state.armed=false;state.position=null;state.lastPrice=null;state.lastBarKey=null;
     attach();
