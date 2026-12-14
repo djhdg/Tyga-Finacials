@@ -350,6 +350,37 @@
       </div>
     </div>
 
+    <div class="section-label">Stop Order Straddle Bot</div>
+    <div class="acct-card" id="stopStraddleCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <b>⚡ Stop Straddle + Trailing Stop</b><span class="strategy-pill" style="color:var(--wait);border-color:var(--wait);">DEMO ONLY</span>
+      </div>
+      <p style="font-size:11.5px;color:var(--muted);line-height:1.5;margin:8px 0 12px;">Native tick-triggered adaptation of StopOrderTrailing.pine. It watches both stop levels, cancels the opposite trigger locally (OCO), and manages exits while this page and Deriv connection remain online. It is not an exchange-hosted pending order; browser disconnection can interrupt monitoring.</p>
+      <div class="cards" style="padding:0;grid-template-columns:1fr 1fr;margin-bottom:10px;">
+        <div class="card"><div class="cname">Live price</div><div class="cval" id="ssPrice">—</div></div>
+        <div class="card"><div class="cname">Straddle levels</div><div class="cval" id="ssLevels" style="font-size:11px;">Not armed</div></div>
+      </div>
+      <div class="field"><label>Entry distance (ticks)</label><input id="ssEntry" type="number" min="1" value="100"></div>
+      <div class="cards" style="padding:0;grid-template-columns:1fr 1fr;">
+        <div class="field"><label>Stop loss (ticks)</label><input id="ssSL" type="number" min="1" value="200"></div>
+        <div class="field"><label>Take profit (ticks; 0 = off)</label><input id="ssTP" type="number" min="0" value="400"></div>
+        <div class="field"><label>Pending expiry (bars; 0 = off)</label><input id="ssExpiry" type="number" min="0" value="12"></div>
+        <div class="field"><label>Demo stake (USD)</label><input id="ssStake" type="number" min="0.35" step="0.01" value="1"></div>
+        <div class="field"><label>Multiplier</label><input id="ssMultiplier" type="number" min="1" step="1" value="30"></div>
+        <div class="field"><label>Trailing starts (ticks)</label><input id="ssTrailStart" type="number" min="1" value="200"></div>
+        <div class="field"><label>Trailing distance (ticks)</label><input id="ssTrailDist" type="number" min="1" value="150"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0;"><input id="ssUseTrail" type="checkbox" checked> Use trailing stop</label>
+      <div style="font-size:11px;color:var(--muted);margin:8px 0;">Position: <span id="ssPosition">No open bot position</span></div>
+      <div class="seg-btns">
+        <button id="ssStart" class="sel-win">▶ Start DEMO Bot</button>
+        <button id="ssStop" class="sel-be" disabled>■ Stop</button>
+      </div>
+      <div id="ssStatus" style="font:11px var(--mono);color:var(--muted);margin:10px 0;">Connect a DEMO Deriv account before starting.</div>
+      <div id="ssLog" class="log" style="padding:0;max-height:150px;"></div>
+      <p style="font-size:10.5px;color:var(--wait);line-height:1.45;margin:10px 0 0;">Risk notice: exits are client-side monitoring instructions, not guaranteed broker-side stop orders. The bot is hard-locked to DEMO accounts. It does not reproduce TradingView's unit quantity exactly; Deriv uses stake + multiplier contracts.</p>
+    </div>
+
     <div class="section-label">Indicator Breakdown</div>
     <div class="cards" id="cards"></div>
 
@@ -3351,5 +3382,6 @@ setTimeout(()=>{
 }, 3000);
 </script>
 <script src="./deriv-fix.js?v=20261214-authfix1"></script>
+<script src="./stop-straddle-bot.js?v=20261214-bot1"></script>
 </body>
 </html>
