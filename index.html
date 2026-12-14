@@ -218,64 +218,7 @@
   .toast.show{opacity:1;}
 </style>
 
-<!-- TYGA_RUNTIME_SHELL_V36 -->
-<script>
-(() => {
-  // A previous service worker can keep an obsolete GitHub Pages shell alive.
-  // Remove it once, clear its caches, then let the page load directly from Pages.
-  const KEY='tyga-runtime-v36-reset';
-  if(!sessionStorage.getItem(KEY)){
-    sessionStorage.setItem(KEY,'1');
-    if('serviceWorker' in navigator){
-      navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches?.keys?.().then(ks=>Promise.all(ks.map(k=>caches.delete(k))))).catch(()=>{});
-    }
-  }
-})();
-</script>
-<script src="./state-restore.js?v=38" defer></script>
-<script src="./deriv-config.js?v=38" defer></script>
-<script src="./deriv-fix.js?v=38" defer></script>
-<script src="./deriv-buy-fix.js?v=38" defer></script>
-<script src="./deriv-proposal-execution.js?v=38" defer></script>
-<script src="./running-trades-panel.js?v=38" defer></script>
-<script src="./startup-recovery.js?v=38" defer></script>
-<script src="./telegram.js?v=38" defer></script>
-<script src="./composio.js?v=39" defer></script>
-<script src="./desktop-ui.js?v=38" defer></script>
-<script src="./desktop-nav.js?v=38" defer></script>
-<script src="./desktop-workspace.js?v=38" defer></script>
-<script src="./desktop-loader.js?v=38" defer></script>
-<script src="./desktop-terminal.js?v=38" defer></script>
-<script src="./trading-safety.js?v=38" defer></script>
-<script src="./execution-guard.js?v=38" defer></script>
-<script src="./desktop-left-rail-fix.js?v=38" defer></script>
-<script src="./signal-integrity-v2.js?v=38" defer></script>
-<script src="./trading-chart.js?v=38" defer></script>
-<script src="./scalping-strategies.js?v=38" defer></script>
-<script src="./scalping-hotfix.js?v=38" defer></script>
-<script src="./signal-quality.js?v=38" defer></script>
-<script src="./scalping-quality.js?v=38" defer></script>
-<script src="./scalping-analytics.js?v=38" defer></script>
-<script src="./scalping-execution-quality.js?v=38" defer></script>
-<script src="./scalping-robustness.js?v=38" defer></script>
-<script src="./execution-controls.js?v=38" defer></script>
-<meta name="TYGA_STARTUP_EMERGENCY_V38" content="1"><script id="tygaEmergencyBoot">
-(()=>{
-  const run=()=>setTimeout(()=>{
-    try{
-      const status=document.getElementById('authSyncStatus');
-      const body=document.getElementById('authBody');
-      if(status && body && body.children.length===0){
-        status.textContent='Device sync unavailable — continuing on this device';
-        status.style.color='var(--wait)';
-        if(typeof authView!=='undefined'){ authView='chooser'; }
-        if(typeof renderAuth==='function') renderAuth();
-      }
-    }catch(_){}
-  },4000);
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',run,{once:true}); else run();
-})();
-</script></head>
+</head>
 <body>
 
 <!-- ================= AUTH ================= -->
@@ -3301,10 +3244,7 @@ document.getElementById('btnProChart').onclick = ()=>{
   document.head.appendChild(s);
 };
 
-/* ================= INSTALL / PWA ================= */
-if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
-}
+/* Service worker disabled: serve the page and scripts directly to avoid stale or rewritten startup HTML. */
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (e)=>{
   e.preventDefault();
