@@ -8,7 +8,7 @@
   const state = {
     running:false, armed:false, symbol:null, pipSize:null, lastPrice:null,
     upper:null, lower:null, armBar:null, barKey:null, lastBarKey:null,
-    position:null, trail:null, subscription:false, socket:null,
+    position:null, trail:null, subscription:false, subscriptionId:null, socket:null,
     expiryBars:12, entryDist:100, slTicks:200, tpTicks:400,
     trailStart:200, trailDist:150, useTrail:true, useTime:false,
     startHour:8, endHour:20, stake:1, multiplier:30,
@@ -86,12 +86,10 @@
   }
   function closePosition(reason){
     const ws=socket(),p=state.position;
-    if(!p||!p.contractId||!ws)return;
+    if(!p||!p.contractId||!ws||p.closing)return;
+    p.closing=true;
     ws.send(JSON.stringify({sell:p.contractId,price:0}));
     log('Exit requested: '+reason);
-    state.position=null;
-    state.armed=false;
-    state.lastPrice=null;
   }
   function onTick(tick){
     if(!state.running||!tick||tick.symbol!==state.symbol)return;
@@ -132,7 +130,7 @@
     state.socket=ws;
     ws.addEventListener('message',ev=>{
       let data;try{data=JSON.parse(ev.data)}catch(_){return}
-      if(data.msg_type==='tick'&&data.tick)onTick(data.tick);
+      if(data.msg_type==='tick'&&data.tick){state.subscriptionId=data.subscription?.id||state.subscriptionId;onTick(data.tick);}
       if(data.msg_type==='buy'&&window.__tygaStopStraddlePending){
         const pending=window.__tygaStopStraddlePending;
         if(data.error){state.position=null;state.running=false;setStatus('Buy rejected: '+(data.error.message||'Deriv error'));log('Entry rejected: '+(data.error.message||'unknown error'));delete window.__tygaStopStraddlePending;render();return;}
@@ -153,7 +151,8 @@
           render();
         }
       }
-      if(data.msg_type==='sell'&&data.error){setStatus('Exit request failed: '+data.error.message);}
+      if(data.msg_type==='sell'&&data.error){if(state.position)state.position.closing=false;setStatus('Exit request failed: '+data.error.message);}
+      if(data.msg_type==='sell'&&!data.error){state.position=null;state.armed=false;log('Demo contract close confirmed by Deriv.');render();}
     });
   }
   function start(){
@@ -162,6 +161,7 @@
     if(!demoOnly()){setStatus('Safety lock: this bot is restricted to DEMO accounts.');return;}
     if(!currentSymbol){setStatus('Select a market first.');return;}
     state.symbol=currentSymbol;
+    state.pipSize=null;state.subscriptionId=null;
     state.running=true;state.armed=false;state.position=null;state.lastPrice=null;state.lastBarKey=null;
     attach();
     const ws=socket();if(!ws){state.running=false;setStatus('Deriv WebSocket is unavailable.');return;}
@@ -174,7 +174,7 @@
   function stop(){
     state.running=false;state.armed=false;
     const ws=socket();
-    if(ws&&state.subscription)ws.send(JSON.stringify({forget:'ticks'}));
+    if(ws&&state.subscriptionId)ws.send(JSON.stringify({forget:state.subscriptionId}));
     state.subscription=false;
     setStatus(state.position?'Stopped monitoring. Existing contract is not auto-closed.':'Bot stopped.');
     log('Bot stopped. Any open contract must be managed separately.');
