@@ -43,16 +43,16 @@
       const chatId=document.getElementById('tgChatId').value.trim();
       if(!/^-?\d+$/.test(chatId)){setStatus('Enter a valid Telegram chat ID.',true);return;}
       save({...load(),chatId});
-      send('Tyga Financials test message — Telegram connection is working.').then(()=>setStatus('Test message sent.')).catch(e=>setStatus(e.message,true));
+      send('Tyga Financials test message — Telegram connection is working.',true).then(()=>setStatus('Test message sent.')).catch(e=>setStatus(e.message,true));
     };
   }
   function setStatus(msg,error=false){
     const el=document.getElementById('tygaTelegramStatus');
     if(el){el.textContent=msg;el.style.color=error?'var(--sell,#FF4768)':'var(--buy,#2FE6A6)';}
   }
-  async function send(text){
+  async function send(text, allowDisabled=false){
     const cfg=load();
-    if(!cfg.enabled||!cfg.chatId)throw new Error('Save a Telegram chat ID first.');
+    if((!cfg.enabled&&!allowDisabled)||!cfg.chatId)throw new Error('Save a Telegram chat ID first.');
     const user=window.firebase&&firebase.auth&&firebase.auth().currentUser;
     if(!user)throw new Error('Sign in to Tyga before sending Telegram alerts.');
     const idToken=await user.getIdToken();
