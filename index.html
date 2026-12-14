@@ -421,7 +421,7 @@
           <b>Live Scanner</b><span class="strategy-pill">READ ONLY</span>
         </div>
         <p style="font-size:11px;color:var(--muted);line-height:1.5;">New tokens use public DexScreener pair data. Established markets use public Binance 15-minute candles. Scores are screening heuristics, not predictions or audited safety ratings.</p>
-        <button id="brainScan" class="btn-primary">↻ Scan now</button>
+        <button type="button" id="brainScan" class="btn-primary" style="position:relative;z-index:2;touch-action:manipulation;">↻ Scan now</button>
         <div id="brainRiskSummary" style="font:11px var(--mono);color:var(--muted);margin-top:10px;">Risk checks will appear after scanning.</div>
       </div>
       <div class="section-label">DISCOVERY & SIGNAL CANDIDATES</div>
@@ -3445,6 +3445,6 @@ setTimeout(()=>{
 <script src="./deriv-fix.js?v=20261214-authfix1"></script>
 <script src="./deriv-proposal-execution.js?v=20261214-straddle1"></script>
 <script src="./stop-straddle-bot.js?v=20261214-bot2"></script>
-<script src="./trading-brain.js?v=20261214-risk1"></script>
+<script src="./trading-brain.js?v=20261214-scanfix2"></script>
 </body>
 </html>
