@@ -790,18 +790,39 @@ let session = null; // {role, u}
 let authView = 'loading';
 
 async function initAuth(){
-  session = await storeGet('session', false);
+  const savedSession = await storeGet('session', false);
   const admin = await storeGet('auth:admin', true);
-  const migrated = admin && admin.uid; // accounts created before the Firebase Auth upgrade have no uid
-  if(session && migrated){
+  const user = fbReady && firebase.auth().currentUser;
+  if(!user){
+    session = null;
+    if(savedSession) await storeSet('session', null, false);
+    authView = admin && admin.uid ? 'chooser' : 'setup-admin';
+    renderAuth();
+    return;
+  }
+  if(admin && admin.uid === user.uid){
+    session = {role:'admin', u:admin.u, uid:user.uid};
+    await storeSet('session', session, false);
     enterApp();
     return;
   }
-  if(session && !migrated){
-    session = null;
-    await storeSet('session', null, false);
+  let profile = await getAuthUser(user.uid);
+  if(!profile){
+    try{
+      const googleDoc = await db.collection('users').doc(user.uid).collection('private').doc('profile').get();
+      if(googleDoc.exists && googleDoc.data().provider === 'google.com') profile = googleDoc.data();
+    }catch(e){ console.warn('Could not restore account profile', e); }
   }
-  authView = migrated ? 'chooser' : 'setup-admin';
+  if(profile){
+    session = {role:'user', u:profile.u || profile.displayName || profile.email || user.uid, uid:user.uid};
+    await storeSet('session', session, false);
+    enterApp();
+    return;
+  }
+  session = null;
+  await storeSet('session', null, false);
+  try{ await firebase.auth().signOut(); }catch(e){}
+  authView = admin && admin.uid ? 'chooser' : 'setup-admin';
   renderAuth();
 }
 
