@@ -35,14 +35,14 @@ service cloud.firestore {
         && request.auth != null
         && !exists(adminRecordPath())
         && request.resource.data.ownerUid == request.auth.uid
-      ) || (documentId == 'news:cache' && request.auth != null) || isAdmin();
+      ) || isAdmin();
       allow update: if (
         documentId == 'auth:admin'
         && isAdmin()
         && request.resource.data.ownerUid == request.auth.uid
       ) || (
         documentId != 'auth:admin'
-        && ((documentId == 'news:cache' && request.auth != null) || isAdmin())
+        && isAdmin()
       );
       allow delete: if documentId != 'auth:admin' && isAdmin();
     }
