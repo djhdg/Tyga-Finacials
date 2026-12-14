@@ -29,3 +29,19 @@ jobs:
       - run: node --check lib/verify-firebase-user.js
       - run: node --check composio.js
       - run: npm test
+      - name: Deploy Firestore security rules
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TYGA_FINANCIALS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT}" ]; then
+            echo "Required GitHub secret FIREBASE_SERVICE_ACCOUNT_TYGA_FINANCIALS is missing."
+            exit 1
+          fi
+          credentials_file="${RUNNER_TEMP}/firebase-service-account.json"
+          printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "${credentials_file}"
+          chmod 600 "${credentials_file}"
+          export GOOGLE_APPLICATION_CREDENTIALS="${credentials_file}"
+          npx firebase-tools deploy --only firestore:rules --project tyga-financials --non-interactive
