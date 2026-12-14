@@ -685,7 +685,12 @@ async function storeSet(key, value, shared=false){
   if(fbReady && db && !NO_SYNC_KEYS.includes(key)){
     try{
       const ref = docRef(key, shared);
-      if(ref) await withTimeout(ref.set({value:json, updatedAt:Date.now()}));
+      if(ref){
+        const metadata = shared && key==='auth:admin' && value && value.uid
+          ? {ownerUid:String(value.uid)}
+          : {};
+        await withTimeout(ref.set({value:json, updatedAt:Date.now(), ...metadata}));
+      }
     }catch(e){ console.warn('Firestore write failed/timed out, saved locally instead', e); }
   }
   try{ if(window.storage) await window.storage.set(key, json, shared); }catch(e){}
