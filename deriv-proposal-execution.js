@@ -161,7 +161,10 @@
   async function install() {
     for (let i = 0; i < 120; i++) {
       const ws = window.tradingWs;
-      if (ws && ws.readyState !== WebSocket.CLOSED) patch(ws);
+      if (ws && ws.readyState !== WebSocket.CLOSED) {
+        patch(ws);
+        if (ws.__tygaProposalFlow) return;
+      }
       await sleep(250);
     }
   }
