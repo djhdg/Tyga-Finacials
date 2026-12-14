@@ -19,8 +19,8 @@
   function friendlyError(statusCode, body) {
     let msg = '';
     try { const j = typeof body === 'string' ? JSON.parse(body) : body; msg = j?.errors?.[0]?.message || j?.error?.message || j?.message || ''; } catch (_) {}
-    if (statusCode === 401) return 'Deriv rejected the token (401). Use a new PAT token from developers.deriv.com with the trade scope.';
-    if (statusCode === 403) return 'Deriv denied access (403). Your token needs the trade permission and must belong to this app.';
+    if (statusCode === 401) return msg ? `Deriv authentication failed (401): ${msg}` : 'Deriv authentication failed (401). Verify that this is a Personal Access Token (PAT), that it belongs to the same registered PAT application as the App ID, and that the Authorization header contains the complete token.';
+    if (statusCode === 403) return msg ? `Deriv permission denied (403): ${msg}` : 'Deriv denied access (403). Verify that the PAT has the trade scope and belongs to this app.';
     if (statusCode === 404) return 'Deriv could not find the account (404). Select an account from “Look Up My Accounts” instead of entering a legacy Login ID.';
     return msg ? `Deriv ${statusCode}: ${msg}` : `Deriv request failed (HTTP ${statusCode}).`;
   }
