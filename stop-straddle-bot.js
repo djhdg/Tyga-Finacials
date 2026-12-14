@@ -99,7 +99,7 @@
     if(!Number.isFinite(price)||!Number.isFinite(epoch))return;
     state.lastPrice=price;
     if(Number.isFinite(Number(tick.pip_size))&&Number(tick.pip_size)>0)state.pipSize=Number(tick.pip_size);
-    if(!state.pipSize)state.pipSize=Math.pow(10,-(Number(window.decimalsFor?.(state.symbol))||2));
+    if(!state.pipSize)state.pipSize=Math.pow(10,-(Number(decimalsFor?.(state.symbol))||2));
     const barKey=Math.floor(epoch/granularity());
     if(state.lastBarKey!==barKey){
       state.lastBarKey=barKey;
@@ -161,7 +161,7 @@
     if(!connected()){setStatus('Deriv is not connected. Connect a DEMO account first.');return;}
     if(!demoOnly()){setStatus('Safety lock: this bot is restricted to DEMO accounts.');return;}
     if(!currentSymbol){setStatus('Select a market first.');return;}
-    state.symbol=window.currentSymbol;
+    state.symbol=currentSymbol;
     state.running=true;state.armed=false;state.position=null;state.lastPrice=null;state.lastBarKey=null;
     attach();
     const ws=socket();if(!ws){state.running=false;setStatus('Deriv WebSocket is unavailable.');return;}
