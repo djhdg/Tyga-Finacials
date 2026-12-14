@@ -24,10 +24,14 @@ assert.match(rules, /documentId == 'news:cache' && request\.auth != null/,
   'Authenticated users may read the shared news cache.');
 assert.doesNotMatch(rules, /documentId == 'news:cache' && request\.auth != null\) \|\| isAdmin\(\)/,
   'Ordinary authenticated users must not write the shared news cache.');
-assert.match(rules, /documentId == 'auth:admin'[\\s\\S]*?!exists\\(adminRecordPath\\(\\)\\)[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
-  'First admin creation must be authenticated, single-use, and bind ownerUid to the caller.');
-assert.match(rules, /documentId == 'auth:admin'[\\s\\S]*?request\\.resource\\.data\\.ownerUid == request\\.auth\\.uid/,
-  'Admin updates must preserve ownership.');
+assert.ok(
+  rules.includes("documentId == 'auth:admin'\n        && request.auth != null\n        && !exists(adminRecordPath())\n        && request.resource.data.ownerUid == request.auth.uid"),
+  'First admin creation must be authenticated, single-use, and bind ownerUid to the caller.'
+);
+assert.ok(
+  rules.includes("documentId == 'auth:admin'\n        && isAdmin()\n        && request.resource.data.ownerUid == request.auth.uid"),
+  'Admin updates must preserve ownership.'
+);
 assert.match(rules, /allow delete: if documentId != 'auth:admin' && isAdmin\\(\\)/,
   'The root admin identity cannot be deleted through client Firestore rules.');
 assert.match(rules, /request\\.resource\\.data\\.diff\\(resource\\.data\\)\\.affectedKeys\\(\\)[\\s\\S]*?hasOnly\\(\\['used', 'usedBy', 'usedByUid', 'usedAt'\\]\\)/,
