@@ -1,13 +1,11 @@
-/* Tyga Financials — Deriv 2026 authentication fix
- * Uses the current Deriv REST + OTP WebSocket flow.
- * No credentials are sent anywhere except directly to api.derivws.com.
- */
+/* Tyga Financials — Deriv 2026 authentication and execution session manager. */
 (() => {
   'use strict';
   const API = 'https://api.derivws.com/trading/v1/options';
   let fixBound = false;
   let reconnectTimer = null;
   let manualDisconnect = false;
+  let connectGeneration = 0;
 
   const $ = id => document.getElementById(id);
   const status = msg => { const el = $('dtStatus'); if (el) el.textContent = msg; };
@@ -66,6 +64,7 @@
         o.value = a.id;
         const bal = a.balance == null ? '' : ` · ${a.currency} ${a.balance}`;
         o.textContent = `${a.id} — ${a.type === 'real' ? 'REAL' : 'DEMO'}${bal}`;
+        o.dataset.balance = a.balance == null ? '' : String(a.balance);
         select.appendChild(o);
       });
       if (field) field.classList.remove('hidden');
@@ -84,54 +83,91 @@
     const accountId = read('dtAccountSelect');
     if (!accountId) { status('❌ Look up your accounts and select an account first.'); return; }
     manualDisconnect = false;
+    clearTimeout(reconnectTimer);
+    const generation = ++connectGeneration;
     try {
-      if (tradingWs) { try { tradingWs.onclose = null; tradingWs.close(); } catch (_) {} tradingWs = null; }
+      if (tradingWs) {
+        try { tradingWs.onclose = null; tradingWs.close(); } catch (_) {}
+        tradingWs = null;
+      }
       derivExec.appId = read('dtAppId');
       derivExec.token = read('dtToken');
       derivExec.loginId = accountId;
-      derivExec.multiplier = parseFloat(read('dtMultiplier')) || 100;
-      derivExec.dailyLossLimit = parseFloat(read('dtDailyLimit')) || null;
-      derivExec.maxConcurrent = parseInt(read('dtMaxConcurrent'), 10) || 3;
-      derivExec.authorized = false; derivExec.accountInfo = null;
+      derivExec.multiplier = Math.max(1, Math.floor(Number(read('dtMultiplier')) || 100));
+      derivExec.dailyLossLimit = Number(read('dtDailyLimit')) > 0 ? Number(read('dtDailyLimit')) : null;
+      derivExec.maxConcurrent = Math.max(1, Math.floor(Number(read('dtMaxConcurrent')) || 3));
+      derivExec.authorized = false;
+      derivExec.accountInfo = null;
       await save();
       status('🔐 Requesting a fresh Deriv trading session…');
 
       const payload = await request(`/accounts/${encodeURIComponent(accountId)}/otp`, { method: 'POST' });
+      if (generation !== connectGeneration) return;
       const wsUrl = payload?.data?.url || payload?.url;
       if (!wsUrl) throw new Error('Deriv did not return a WebSocket URL. Check that the token has trade permission.');
 
-      tradingWs = new WebSocket(wsUrl);
-      tradingWs.onopen = () => {
+      const socket = new WebSocket(wsUrl);
+      tradingWs = socket;
+      socket.onopen = () => {
+        if (generation !== connectGeneration || tradingWs !== socket) { socket.close(); return; }
         derivExec.authorized = true;
         const opt = $('dtAccountSelect')?.selectedOptions?.[0];
         const isReal = /REAL/i.test(opt?.textContent || '');
-        derivExec.accountInfo = { loginid: accountId, account_id: accountId, is_virtual: !isReal };
+        derivExec.accountInfo = {
+          loginid: accountId,
+          account_id: accountId,
+          is_virtual: !isReal,
+          balance: Number(opt?.dataset?.balance) || null
+        };
         status(`🟢 Connected — ${accountId} (${isReal ? 'REAL MONEY' : 'DEMO'})`);
         if (typeof updateDailyStatus === 'function') updateDailyStatus();
+        save().catch(() => {});
       };
-      tradingWs.onmessage = event => {
-        let data; try { data = JSON.parse(event.data); } catch (_) { return; }
+      socket.onmessage = event => {
+        let data;
+        try { data = JSON.parse(event.data); } catch (_) { return; }
         if (data.error) {
-          if (data.msg_type === 'buy' && typeof logExecutionResult === 'function') logExecutionResult(false, data.error.message || 'Deriv rejected the trade');
+          if (data.msg_type === 'buy' && typeof logExecutionResult === 'function') {
+            const contexts = window.__tygaBuyContexts || {};
+            const ctx = contexts[data.req_id] || window.lastTradeContext || {};
+            delete contexts[data.req_id];
+            logExecutionResult(false, data.error.message || 'Deriv rejected the trade', null, ctx.symbol, ctx.type);
+          }
           return;
         }
         if (data.msg_type === 'buy') {
-          const ctx = lastTradeContext || { type: 'multiplier', symbol: currentSymbol };
-          if (typeof logExecutionResult === 'function') logExecutionResult(true, `Contract ${data.buy.contract_id} opened at stake $${(+data.buy.buy_price).toFixed(2)}`, data.buy.contract_id, ctx.symbol, ctx.type);
+          const contexts = window.__tygaBuyContexts || {};
+          const ctx = contexts[data.req_id] || window.lastTradeContext || { type: 'multiplier', symbol: currentSymbol };
+          delete contexts[data.req_id];
+          const buy = data.buy || {};
+          const contractId = buy.contract_id;
+          const price = Number(buy.buy_price);
+          if (!contractId || !Number.isFinite(price)) {
+            if (typeof logExecutionResult === 'function') logExecutionResult(false, 'Deriv returned an incomplete buy confirmation.');
+            return;
+          }
+          if (typeof logExecutionResult === 'function') {
+            logExecutionResult(true, `Contract ${contractId} opened at stake $${price.toFixed(2)}`, contractId, ctx.symbol || currentSymbol, ctx.type || 'multiplier');
+          }
           return;
         }
-        if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract && typeof handleContractUpdate === 'function') handleContractUpdate(data.proposal_open_contract);
+        if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract && typeof handleContractUpdate === 'function') {
+          handleContractUpdate(data.proposal_open_contract);
+        }
       };
-      tradingWs.onerror = () => status('❌ Deriv WebSocket connection failed.');
-      tradingWs.onclose = () => {
+      socket.onerror = () => { if (generation === connectGeneration) status('❌ Deriv WebSocket connection failed.'); };
+      socket.onclose = () => {
+        if (generation !== connectGeneration || tradingWs !== socket) return;
         derivExec.authorized = false;
         if (manualDisconnect) return;
         status('🟡 Trading session ended — requesting a fresh session…');
         clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(() => { if (read('dtToken') && read('dtAccountSelect')) connect(); }, 5000);
+        reconnectTimer = setTimeout(() => {
+          if (generation === connectGeneration && read('dtToken') && read('dtAccountSelect')) connect();
+        }, 5000);
       };
-      await save();
     } catch (e) {
+      if (generation !== connectGeneration) return;
       derivExec.authorized = false;
       status('❌ ' + e.message);
       try { if (tradingWs) { tradingWs.onclose = null; tradingWs.close(); } } catch (_) {}
@@ -155,9 +191,13 @@
       if ($('dtDailyLimit')) $('dtDailyLimit').value = derivExec.dailyLossLimit ?? '';
       if ($('dtMaxConcurrent')) $('dtMaxConcurrent').value = derivExec.maxConcurrent ?? 3;
       if (derivExec.loginId && $('dtAccountSelect')) {
-        const opt = document.createElement('option'); opt.value = derivExec.loginId; opt.textContent = derivExec.loginId + ' — saved account';
-        $('dtAccountSelect').appendChild(opt); $('dtAccountSelect').value = derivExec.loginId;
-        $('dtAccountField')?.classList.remove('hidden'); $('btnDtConnect')?.classList.remove('hidden');
+        const opt = document.createElement('option');
+        opt.value = derivExec.loginId;
+        opt.textContent = derivExec.loginId + ' — saved account';
+        $('dtAccountSelect').appendChild(opt);
+        $('dtAccountSelect').value = derivExec.loginId;
+        $('dtAccountField')?.classList.remove('hidden');
+        $('btnDtConnect')?.classList.remove('hidden');
       }
       if (typeof updateDtToggleUI === 'function') updateDtToggleUI();
       if (typeof updateDailyStatus === 'function') updateDailyStatus();
@@ -171,5 +211,6 @@
     observer.observe(document.documentElement, { childList:true, subtree:true });
     setTimeout(() => observer.disconnect(), 15000);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once:true }); else start();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once:true });
+  else start();
 })();
