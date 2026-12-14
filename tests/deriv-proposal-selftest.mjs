@@ -49,7 +49,7 @@ ws.send(JSON.stringify({ buy:'1', price:1, parameters:{
 }}));
 assert.equal(ws.sent.length, beforeInvalid, 'invalid digit barriers must be blocked');
 
-ws.send(JSON.stringify({ buy:'1', price:1, parameters:{
+ws.send(JSON.stringify({ buy:'1', price:2, parameters:{
   amount:1,basis:'stake',contract_type:'DIGITDIFF',currency:'USD',duration:1,duration_unit:'t',symbol:'R_100',barrier:7
 }}));
 const digitProposal = ws.sent.at(-1);
