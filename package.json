@@ -5,6 +5,9 @@
   "engines": {
     "node": ">=22.22.3"
   },
+  "scripts": {
+    "test": "node tests/trading-safety-selftest.mjs && node tests/scalping-selftest.mjs"
+  },
   "dependencies": {
     "@composio/core": "^0.17.0"
   }
