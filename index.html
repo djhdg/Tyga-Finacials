@@ -274,46 +274,11 @@
     </div>
 
     <div id="signalsMain">
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Forex — Deriv &amp; Weltrade</span><span class="badge" style="color:var(--gold); border-color:var(--gold);" id="fxStrategyBadge">AMD STRATEGY</span></div>
-      <div class="seg-btns" style="margin-bottom:8px;">
-        <button id="fxToggleDefault" class="sel-win">Default (AMD)</button>
-        <button id="fxToggleSession">Session + Price Reversal</button>
-      </div>
-      <div class="tabs" id="fxTabs"></div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Metals</span><span class="badge" style="color:var(--cyan); border-color:var(--cyan);">GOLD USES ITS OWN STRATEGY</span></div>
-      <div class="tabs" id="metalTabs"></div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Crypto</span><span class="badge" style="color:var(--orange); border-color:var(--orange);">CRYPTO</span></div>
-      <div class="tabs" id="cryptoTabs"></div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Commodities</span><span class="badge" style="color:var(--purple); border-color:var(--purple);">COMMODITIES</span></div>
-      <div class="tabs" id="commodityTabs"></div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Indices</span><span class="badge" style="color:var(--blue); border-color:var(--blue);">INDICES</span></div>
-      <div class="tabs" id="indexTabs"></div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Metals / Crypto / Commodities / Indices Strategy</span></div>
-      <div class="seg-btns" style="margin-bottom:2px;">
-        <button id="otherToggleDefault" class="sel-win">Default (Trend+Pullback)</button>
-        <button id="otherToggleProScalper">Pro Scalper (Kalman)</button>
-        <button id="otherToggleInstitutional">Institutional Confluence</button>
-      </div>
-    </div>
-    <div class="tabs-wrap">
-      <div class="tabs-label"><span>Synthetics Strategy</span></div>
-      <div class="seg-btns" style="margin-bottom:2px;">
-        <button id="crtToggleDefault" class="sel-win">Default (Trend+Pullback / BOS+S/R)</button>
-        <button id="crtToggleCRT">CRT</button>
-        <button id="crtToggleSession">Session + Price Reversal</button>
-      </div>
-    </div>
+    <div class="tabs-wrap"><div class="tabs-label"><span>Forex — Deriv &amp; Weltrade</span></div><div class="tabs" id="fxTabs"></div></div>
+    <div class="tabs-wrap"><div class="tabs-label"><span>Metals</span></div><div class="tabs" id="metalTabs"></div></div>
+    <div class="tabs-wrap"><div class="tabs-label"><span>Crypto</span></div><div class="tabs" id="cryptoTabs"></div></div>
+    <div class="tabs-wrap"><div class="tabs-label"><span>Commodities</span></div><div class="tabs" id="commodityTabs"></div></div>
+    <div class="tabs-wrap"><div class="tabs-label"><span>Indices</span></div><div class="tabs" id="indexTabs"></div></div>
     <div id="synTabsContainer"></div>
 
     <div class="chart-card">
@@ -344,21 +309,20 @@
         <div class="meter" id="meter">
           <div class="seg"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div>
         </div>
-        <div class="meter-labels" id="meterLabels"><span>EMA</span><span>RSI</span><span>MACD</span><span>BOLL</span></div>
+        <div class="meter-labels" id="meterLabels"><span>HTF BIAS</span><span>SWEEP</span><span>DISPLACE</span><span>RETEST</span></div>
         <div class="levels" id="levels"></div>
         <div id="newsBlackout"></div>
       </div>
     </div>
 
-    <div class="section-label">Indicator Breakdown</div>
+    <div class="section-label">Market Structure Breakdown</div>
     <div class="cards" id="cards"></div>
 
     <div class="section-label">Signal Log</div>
     <div class="log" id="log"></div>
 
     <div class="disclaimer">
-      <b>Read this.</b> Signals come from a 4-indicator confluence model (EMA trend, RSI, MACD, Bollinger Bands) on live 1-minute candles from Deriv's public feed — used as the price reference for forex pairs since price action is effectively identical across brokers, so it applies to Weltrade trades too. SL/TP levels are ATR-based technical suggestions, not guarantees. No signal is ever certain — always use a stop-loss and only risk what you can afford to lose.
-    </div>
+      <b>Read this.</b> Signals use one Market Structure + Liquidity model: higher-timeframe structure, liquidity sweeps, displacement with a break of structure, and a retest of an imbalance zone. Signals only generate when the required conditions align. Price levels are technical estimates, not guarantees. Always verify broker pricing and use risk controls.</div>
     </div>
   </div>
 
@@ -1164,65 +1128,9 @@ document.getElementById('themeBtn').onclick = async ()=>{
   await storeSet('pref:theme', next, false);
 };
 
-/* ================= SYNTHETICS STRATEGY TOGGLE (CRT vs default) ================= */
-function updateCrtToggleUI(){
-  const d = document.getElementById('crtToggleDefault'), c = document.getElementById('crtToggleCRT'), s = document.getElementById('crtToggleSession');
-  if(!d || !c || !s) return;
-  d.className = synStrategyOverride==='default' ? 'sel-win' : '';
-  c.className = synStrategyOverride==='crt' ? 'sel-win' : '';
-  s.className = synStrategyOverride==='sessionrev' ? 'sel-win' : '';
-}
-async function setSynStrategy(val){
-  synStrategyOverride = val;
-  await storeSet('strategy:synOverride', val, false);
-  updateCrtToggleUI();
-  lastVerdict = null;
-}
-async function loadCrtPref(){
-  synStrategyOverride = (await storeGet('strategy:synOverride', false)) || 'default';
-  fxStrategyOverride = (await storeGet('strategy:fxOverride', false)) || 'default';
-  otherStrategyOverride = (await storeGet('strategy:otherOverride', false)) || 'default';
-  updateCrtToggleUI();
-  updateFxToggleUI();
-  updateOtherToggleUI();
-}
-document.getElementById('crtToggleDefault').onclick = ()=>setSynStrategy('default');
-document.getElementById('crtToggleCRT').onclick = ()=>setSynStrategy('crt');
-document.getElementById('crtToggleSession').onclick = ()=>setSynStrategy('sessionrev');
-
-function updateFxToggleUI(){
-  const d = document.getElementById('fxToggleDefault'), s = document.getElementById('fxToggleSession');
-  if(!d || !s) return;
-  d.className = fxStrategyOverride==='default' ? 'sel-win' : '';
-  s.className = fxStrategyOverride==='sessionrev' ? 'sel-win' : '';
-  const badge = document.getElementById('fxStrategyBadge');
-  if(badge) badge.textContent = fxStrategyOverride==='sessionrev' ? 'SESSION REVERSAL STRATEGY' : 'AMD STRATEGY';
-}
-async function setFxStrategy(val){
-  fxStrategyOverride = val;
-  await storeSet('strategy:fxOverride', val, false);
-  updateFxToggleUI();
-  lastVerdict = null;
-}
-document.getElementById('fxToggleDefault').onclick = ()=>setFxStrategy('default');
-document.getElementById('fxToggleSession').onclick = ()=>setFxStrategy('sessionrev');
-
-function updateOtherToggleUI(){
-  const d = document.getElementById('otherToggleDefault'), p = document.getElementById('otherToggleProScalper'), n = document.getElementById('otherToggleInstitutional');
-  if(!d || !p || !n) return;
-  d.className = otherStrategyOverride==='default' ? 'sel-win' : '';
-  p.className = otherStrategyOverride==='proscalper' ? 'sel-win' : '';
-  n.className = otherStrategyOverride==='institutional' ? 'sel-win' : '';
-}
-async function setOtherStrategy(val){
-  otherStrategyOverride = val;
-  await storeSet('strategy:otherOverride', val, false);
-  updateOtherToggleUI();
-  lastVerdict = null;
-}
-document.getElementById('otherToggleDefault').onclick = ()=>setOtherStrategy('default');
-document.getElementById('otherToggleProScalper').onclick = ()=>setOtherStrategy('proscalper');
-document.getElementById('otherToggleInstitutional').onclick = ()=>setOtherStrategy('institutional');
+/* ================= SINGLE SIGNAL METHOD ================= */
+let synStrategyOverride='liquidity', fxStrategyOverride='liquidity', otherStrategyOverride='liquidity';
+async function loadCrtPref(){ synStrategyOverride='liquidity'; fxStrategyOverride='liquidity'; otherStrategyOverride='liquidity'; }
 
 /* ================= ALERTS (sound + vibration) ================= */
 let alertsEnabled = false;
