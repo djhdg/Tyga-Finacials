@@ -218,7 +218,23 @@
   .toast.show{opacity:1;}
 </style>
 
-</head>
+<meta name="TYGA_STARTUP_EMERGENCY_V38" content="1"><script id="tygaEmergencyBoot">
+(()=>{
+  const run=()=>setTimeout(()=>{
+    try{
+      const status=document.getElementById('authSyncStatus');
+      const body=document.getElementById('authBody');
+      if(status && body && body.children.length===0){
+        status.textContent='Device sync unavailable — continuing on this device';
+        status.style.color='var(--wait)';
+        if(typeof authView!=='undefined'){ authView='chooser'; }
+        if(typeof renderAuth==='function') renderAuth();
+      }
+    }catch(_){}
+  },4000);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',run,{once:true}); else run();
+})();
+</script></head>
 <body>
 
 <!-- ================= AUTH ================= -->
