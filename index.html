@@ -3260,7 +3260,19 @@ document.getElementById('btnProChart').onclick = ()=>{
   document.head.appendChild(s);
 };
 
-/* Service worker disabled: serve the page and scripts directly to avoid stale or rewritten startup HTML. */
+/* One-time retirement of the legacy HTML-rewriting service worker. */
+if ('serviceWorker' in navigator) {
+  try {
+    if (!localStorage.getItem('tyga-retire-sw-v1')) {
+      localStorage.setItem('tyga-retire-sw-v1', '1');
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker retirement', err));
+      }, { once: true });
+    }
+  } catch (e) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (e)=>{
   e.preventDefault();
