@@ -1,14 +1,14 @@
-/* Tyga Financials — Telegram signal notifications
- * No Telegram credentials are stored in the repository.
- * Users enter their own bot token + chat ID in the app; values stay in localStorage.
+/* Tyga Financials — Telegram signal notifications.
+ * Bot credentials stay server-side in TELEGRAM_BOT_TOKEN.
+ * Only the user's non-secret chat ID and notification preference are stored locally.
  */
 (() => {
   'use strict';
-  const KEY = 'tygaTelegramConfigV1';
-  const LAST = 'tygaTelegramLastSignalV1';
+  const KEY = 'tygaTelegramConfigV2';
+  const LAST = 'tygaTelegramLastSignalV2';
+  try { localStorage.removeItem('tygaTelegramConfigV1'); } catch {}
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
   const save = (v) => localStorage.setItem(KEY, JSON.stringify(v));
-  const esc = (v) => String(v ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
   const style = document.createElement('style');
   style.textContent = `
@@ -23,44 +23,68 @@
 
   function createUI(){
     if(document.getElementById('tygaTelegramBtn')) return;
-    const btn = document.createElement('button');
-    btn.id='tygaTelegramBtn'; btn.type='button'; btn.textContent='✈ Telegram';
-    const panel=document.createElement('div'); panel.id='tygaTelegramPanel';
-    panel.innerHTML=`<h3>Telegram Signals</h3><div class="tg-sub">Enter your Telegram bot credentials. They are saved only in this browser and are never committed to GitHub.</div>
-      <div class="tg-field"><label>BOT TOKEN</label><input id="tgBotToken" type="password" autocomplete="off" placeholder="123456:ABC..." /></div>
-      <div class="tg-field"><label>CHAT ID</label><input id="tgChatId" autocomplete="off" placeholder="-1001234567890" /></div>
+    const btn=document.createElement('button');
+    btn.id='tygaTelegramBtn';btn.type='button';btn.textContent='✈ Telegram';
+    const panel=document.createElement('div');panel.id='tygaTelegramPanel';
+    panel.innerHTML=`<h3>Telegram Signals</h3><div class="tg-sub">Your bot token is kept in the server environment. Add your Telegram chat ID below; create a chat with your bot and send it a message first.</div>
+      <div class="tg-field"><label>TELEGRAM CHAT ID</label><input id="tgChatId" autocomplete="off" placeholder="123456789 or -1001234567890" /></div>
       <div class="tg-row"><button class="tg-test" id="tgTest">Send test</button><button class="tg-save" id="tgSave">Save & enable</button></div>
       <div id="tygaTelegramStatus"></div>`;
     document.body.append(btn,panel);
-    const cfg=load(); document.getElementById('tgBotToken').value=cfg.token||''; document.getElementById('tgChatId').value=cfg.chatId||'';
+    const cfg=load();document.getElementById('tgChatId').value=cfg.chatId||'';
     btn.onclick=()=>{panel.style.display=panel.style.display==='block'?'none':'block';};
-    document.getElementById('tgSave').onclick=()=>{const token=document.getElementById('tgBotToken').value.trim(),chatId=document.getElementById('tgChatId').value.trim(); if(!token||!chatId){setStatus('Enter both bot token and chat ID.',true);return;} save({token,chatId,enabled:true}); setStatus('Telegram notifications enabled.'); send('🟢 <b>Tyga Financials</b> Telegram alerts are now enabled.').catch(e=>setStatus(e.message,true));};
-    document.getElementById('tgTest').onclick=()=>{const token=document.getElementById('tgBotToken').value.trim(),chatId=document.getElementById('tgChatId').value.trim(); if(!token||!chatId){setStatus('Enter both bot token and chat ID.',true);return;} send('🧪 <b>Tyga Financials</b> test message — Telegram connection is working.').then(()=>setStatus('Test message sent.')).catch(e=>setStatus(e.message,true));};
+    document.getElementById('tgSave').onclick=()=>{
+      const chatId=document.getElementById('tgChatId').value.trim();
+      if(!/^-?\d+$/.test(chatId)){setStatus('Enter a valid Telegram chat ID.',true);return;}
+      save({chatId,enabled:true});setStatus('Chat ID saved. Checking Telegram connection…');
+      send('Tyga Financials test message — Telegram alerts are enabled.').then(()=>setStatus('Telegram connection verified.')).catch(e=>setStatus(e.message,true));
+    };
+    document.getElementById('tgTest').onclick=()=>{
+      const chatId=document.getElementById('tgChatId').value.trim();
+      if(!/^-?\d+$/.test(chatId)){setStatus('Enter a valid Telegram chat ID.',true);return;}
+      save({...load(),chatId});
+      send('Tyga Financials test message — Telegram connection is working.',true).then(()=>setStatus('Test message sent.')).catch(e=>setStatus(e.message,true));
+    };
   }
-  function setStatus(msg,error=false){const el=document.getElementById('tygaTelegramStatus');if(el){el.textContent=msg;el.style.color=error?'var(--sell,#FF4768)':'var(--buy,#2FE6A6)';}}
-  async function send(text){
-    const cfg=load(); if(!cfg.enabled||!cfg.token||!cfg.chatId) throw new Error('Telegram is not configured.');
-    const r=await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.token)}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:cfg.chatId,text,parse_mode:'HTML',disable_web_page_preview:true})});
-    const data=await r.json().catch(()=>({})); if(!r.ok||!data.ok) throw new Error(data.description||`Telegram error ${r.status}`); return data;
+  function setStatus(msg,error=false){
+    const el=document.getElementById('tygaTelegramStatus');
+    if(el){el.textContent=msg;el.style.color=error?'var(--sell,#FF4768)':'var(--buy,#2FE6A6)';}
+  }
+  async function send(text, allowDisabled=false){
+    const cfg=load();
+    if((!cfg.enabled&&!allowDisabled)||!cfg.chatId)throw new Error('Save a Telegram chat ID first.');
+    const user=window.firebase&&firebase.auth&&firebase.auth().currentUser;
+    if(!user)throw new Error('Sign in to Tyga before sending Telegram alerts.');
+    const idToken=await user.getIdToken();
+    const response=await fetch('/api/telegram/send',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${idToken}`},
+      body:JSON.stringify({chatId:cfg.chatId,text:String(text||'').slice(0,4000)})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw new Error(result.error||'Telegram notification failed.');
+    return result;
   }
   function getSignalText(){
     const candidates=[...document.querySelectorAll('.hero,.verdict,.signal-card,.signal,.signal-panel')];
     for(const el of candidates){
       const t=(el.innerText||'').replace(/\s+/g,' ').trim();
-      if(/\b(BUY|SELL)\b/i.test(t)&&t.length<1800) return t;
+      if(/\b(BUY|SELL)\b/i.test(t)&&t.length<1800)return t;
     }
     return '';
   }
-  let lastSeen=localStorage.getItem(LAST)||'';
-  function check(){
-    const t=getSignalText(); if(!t) return;
-    const m=t.match(/\b(BUY|SELL)\b/i); if(!m) return;
-    const normalized=t.slice(0,1500); const key=normalized;
-    if(key===lastSeen) return;
-    lastSeen=key; localStorage.setItem(LAST,key);
-    const msg=`📊 <b>TYGA FINANCIALS SIGNAL</b>\n\n${esc(normalized)}`;
-    const cfg=load(); if(cfg.enabled&&cfg.token&&cfg.chatId) send(msg).catch(()=>{});
+  let lastSeen=localStorage.getItem(LAST)||'', sending=false;
+  async function check(){
+    const t=getSignalText();if(!t||sending)return;
+    if(!/\b(BUY|SELL)\b/i.test(t))return;
+    const key=t.slice(0,1500);if(key===lastSeen)return;
+    const cfg=load();if(!cfg.enabled||!cfg.chatId)return;
+    sending=true;
+    try{
+      await send(`TYGA FINANCIALS SIGNAL\n\n${key}`);
+      lastSeen=key;localStorage.setItem(LAST,key);
+    }catch(e){setStatus(e.message,true);}
+    finally{sending=false;}
   }
   function start(){createUI();setInterval(check,3000);setTimeout(check,2500);}
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

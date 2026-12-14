@@ -1,18 +1,82 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Per-user application data. The web client stores these documents under
-    // users/{uid}/private/* and must only be accessible by that Firebase user.
+    function adminRecordPath() {
+      return /databases/$(database)/documents/tyga_data/auth:admin;
+    }
+    function isAdmin() {
+      return request.auth != null
+        && exists(adminRecordPath())
+        && (
+          (
+            get(adminRecordPath()).data.keys().hasAny(['ownerUid'])
+            && get(adminRecordPath()).data.ownerUid == request.auth.uid
+          )
+          || (
+            !get(adminRecordPath()).data.keys().hasAny(['ownerUid'])
+            && get(adminRecordPath()).data.value is string
+            && get(adminRecordPath()).data.value.matches('.*"uid":"' + request.auth.uid + '".*')
+          )
+        );
+    }
+
     match /users/{userId}/private/{documentId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Existing app-wide metadata used by the current username/passcode flow.
-    // This remains authenticated-only for compatibility with the current app.
-    // Admin-only authorization should be moved server-side before exposing
-    // sensitive administrative metadata to untrusted clients.
+    // The admin identity is intentionally readable before login so the UI can
+    // distinguish first-run setup from an existing installation.
     match /tyga_data/{documentId} {
-      allow read, write: if request.auth != null;
+      allow read: if documentId == 'auth:admin'
+        || (documentId == 'news:cache' && request.auth != null)
+        || isAdmin();
+      allow create: if (
+        documentId == 'auth:admin'
+        && request.auth != null
+        && !exists(adminRecordPath())
+        && request.resource.data.ownerUid == request.auth.uid
+      ) || isAdmin();
+      allow update: if (
+        documentId == 'auth:admin'
+        && isAdmin()
+        && request.resource.data.ownerUid == request.auth.uid
+      ) || (
+        documentId != 'auth:admin'
+        && isAdmin()
+      );
+      allow delete: if documentId != 'auth:admin' && isAdmin();
+    }
+
+    // Legacy shared arrays are admin-only. New registrations use per-record
+    // documents below, so one signed-in user cannot enumerate all passcodes
+    // or other users' profiles.
+    match /tyga_auth_codes/{codeId} {
+      allow get: if isAdmin() || (request.auth != null && resource.data.used == false);
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.auth != null
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.usedByUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['used', 'usedBy', 'usedByUid', 'usedAt'])
+      );
+    }
+
+    match /tyga_auth_users/{userId} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow list: if isAdmin();
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isAdmin() || (
+        request.auth != null
+        && request.auth.uid == userId
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+      );
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

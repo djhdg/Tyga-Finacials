@@ -1,4 +1,4 @@
-name: Tyga scalping validation
+name: Tyga trading validation
 on:
   push:
     branches: [main]
@@ -18,8 +18,16 @@ jobs:
       - run: node --check scalping-robustness.js
       - run: node --check deriv-buy-fix.js
       - run: node --check deriv-proposal-execution.js
+      - run: node --check deriv-fix.js
       - run: node --check execution-controls.js
       - run: node --check trading-safety.js
       - run: node --check execution-guard.js
+      - run: node --check api/telegram/send.js
+      - run: node --check api/composio/connect.js
+      - run: node --check api/composio/status.js
+      - run: node --check lib/verify-firebase-user.js
+      - run: node --check composio.js
       - run: node tests/trading-safety-selftest.mjs
+      - run: node tests/deriv-proposal-selftest.mjs
       - run: node tests/scalping-selftest.mjs
+      - run: node tests/server-security-selftest.mjs

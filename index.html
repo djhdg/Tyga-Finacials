@@ -240,6 +240,7 @@
 <script src="./running-trades-panel.js?v=38" defer></script>
 <script src="./startup-recovery.js?v=38" defer></script>
 <script src="./telegram.js?v=38" defer></script>
+<script src="./composio.js?v=39" defer></script>
 <script src="./desktop-ui.js?v=38" defer></script>
 <script src="./desktop-nav.js?v=38" defer></script>
 <script src="./desktop-workspace.js?v=38" defer></script>
@@ -648,6 +649,64 @@ function withTimeout(promise, ms=5000){
 function currentUid(){
   try{ return (fbReady && firebase.auth().currentUser) ? firebase.auth().currentUser.uid : null; }catch(e){ return null; }
 }
+async function getAuthCode(code){
+  const snap = await db.collection('tyga_auth_codes').doc(code).get();
+  return snap.exists ? snap.data() : null;
+}
+async function registerAuthProfile(code, profile){
+  const codeRef = db.collection('tyga_auth_codes').doc(code);
+  const userRef = db.collection('tyga_auth_users').doc(profile.uid);
+  await db.runTransaction(async tx=>{
+    const codeSnap = await tx.get(codeRef);
+    if(!codeSnap.exists) throw new Error('PASSCODE_NOT_FOUND');
+    if(codeSnap.data().used) throw new Error('PASSCODE_USED');
+    tx.update(codeRef, {used:true, usedBy:profile.u, usedByUid:profile.uid, usedAt:Date.now()});
+    tx.set(userRef, {...profile, ownerUid:profile.uid});
+  });
+}
+async function getAuthUser(uid){
+  const snap = await db.collection('tyga_auth_users').doc(uid).get();
+  return snap.exists ? snap.data() : null;
+}
+async function updateAuthUser(uid, profile){
+  await db.collection('tyga_auth_users').doc(uid).set({...profile, ownerUid:uid}, {merge:true});
+}
+async function listAuthCodes(){
+  const snap = await db.collection('tyga_auth_codes').get();
+  return snap.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+}
+async function listAuthUsers(){
+  const snap = await db.collection('tyga_auth_users').get();
+  return snap.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+}
+async function createAuthCode(code){
+  await db.collection('tyga_auth_codes').doc(code).set({code, createdAt:Date.now(), used:false});
+}
+async function removeAuthUser(uid){
+  await db.collection('tyga_auth_users').doc(uid).delete();
+}
+async function migrateLegacyAuthData(){
+  if(!fbReady || !db || !session || session.role!=='admin') return;
+  const marker = db.collection('tyga_data').doc('auth:migration');
+  const done = await marker.get();
+  if(done.exists) return;
+  const oldCodes = (await storeGet('auth:codes', true)) || [];
+  const oldUsers = (await storeGet('auth:users', true)) || [];
+  let batch = db.batch(), count = 0;
+  for(const item of oldCodes){
+    if(!item || !item.code) continue;
+    batch.set(db.collection('tyga_auth_codes').doc(String(item.code)), {...item, code:String(item.code)}, {merge:true});
+    if(++count >= 400){ await batch.commit(); batch=db.batch(); count=0; }
+  }
+  for(const item of oldUsers){
+    if(!item || !item.uid) continue;
+    batch.set(db.collection('tyga_auth_users').doc(String(item.uid)), {...item, ownerUid:String(item.uid)}, {merge:true});
+    if(++count >= 400){ await batch.commit(); batch=db.batch(); count=0; }
+  }
+  if(count) await batch.commit();
+  await marker.set({completedAt:Date.now(), migratedCodes:oldCodes.length, migratedUsers:oldUsers.length});
+}
+
 // Shared docs (auth:admin, auth:codes, auth:users) live in the flat tyga_data collection —
 // they're app-wide metadata, not sensitive per-person data. Everything else (journal, positions,
 // whatsapp settings, account/risk settings) is scoped under this user's own Firebase UID, so the
@@ -685,7 +744,12 @@ async function storeSet(key, value, shared=false){
   if(fbReady && db && !NO_SYNC_KEYS.includes(key)){
     try{
       const ref = docRef(key, shared);
-      if(ref) await withTimeout(ref.set({value:json, updatedAt:Date.now()}));
+      if(ref){
+        const metadata = shared && key==='auth:admin' && value && value.uid
+          ? {ownerUid:String(value.uid)}
+          : {};
+        await withTimeout(ref.set({value:json, updatedAt:Date.now(), ...metadata}));
+      }
     }catch(e){ console.warn('Firestore write failed/timed out, saved locally instead', e); }
   }
   try{ if(window.storage) await window.storage.set(key, json, shared); }catch(e){}
@@ -727,18 +791,39 @@ let session = null; // {role, u}
 let authView = 'loading';
 
 async function initAuth(){
-  session = await storeGet('session', false);
+  const savedSession = await storeGet('session', false);
   const admin = await storeGet('auth:admin', true);
-  const migrated = admin && admin.uid; // accounts created before the Firebase Auth upgrade have no uid
-  if(session && migrated){
+  const user = fbReady && firebase.auth().currentUser;
+  if(!user){
+    session = null;
+    if(savedSession) await storeSet('session', null, false);
+    authView = admin && admin.uid ? 'chooser' : 'setup-admin';
+    renderAuth();
+    return;
+  }
+  if(admin && admin.uid === user.uid){
+    session = {role:'admin', u:admin.u, uid:user.uid};
+    await storeSet('session', session, false);
     enterApp();
     return;
   }
-  if(session && !migrated){
-    session = null;
-    await storeSet('session', null, false);
+  let profile = await getAuthUser(user.uid);
+  if(!profile){
+    try{
+      const googleDoc = await db.collection('users').doc(user.uid).collection('private').doc('profile').get();
+      if(googleDoc.exists && googleDoc.data().provider === 'google.com') profile = googleDoc.data();
+    }catch(e){ console.warn('Could not restore account profile', e); }
   }
-  authView = migrated ? 'chooser' : 'setup-admin';
+  if(profile){
+    session = {role:'user', u:profile.u || profile.displayName || profile.email || user.uid, uid:user.uid};
+    await storeSet('session', session, false);
+    enterApp();
+    return;
+  }
+  session = null;
+  await storeSet('session', null, false);
+  try{ await firebase.auth().signOut(); }catch(e){}
+  authView = admin && admin.uid ? 'chooser' : 'setup-admin';
   renderAuth();
 }
 
@@ -762,8 +847,6 @@ function renderAuth(){
       try{
         const cred = await firebase.auth().createUserWithEmailAndPassword(emailFor(u), p);
         await storeSet('auth:admin', {u, uid:cred.user.uid, createdAt:Date.now()}, true);
-        await storeSet('auth:codes', [], true);
-        await storeSet('auth:users', [], true);
         session = {role:'admin', u};
         await storeSet('session', session, false);
         enterApp();
@@ -835,11 +918,10 @@ async function doLogin(){
     if(admin && admin.uid===cred.user.uid){
       session = {role:'admin', u:admin.u}; await storeSet('session', session, false); enterApp(); return;
     }
-    const users = (await storeGet('auth:users', true)) || [];
-    const match = users.find(x=>x.uid===cred.user.uid);
+    const match = await getAuthUser(cred.user.uid);
     if(match){
       match.lastLogin = Date.now();
-      await storeSet('auth:users', users, true);
+      await updateAuthUser(cred.user.uid, match);
       session = {role:'user', u:match.u}; await storeSet('session', session, false); enterApp(); return;
     }
     authMsg('Signed in, but no matching profile was found — contact your admin.');
@@ -852,23 +934,29 @@ async function doRegister(){
   const p = document.getElementById('r_pass').value;
   if(!code || !u || p.length<6){ authMsg('Fill in the passcode, username, and a 6+ char password.'); return; }
   if(!fbReady){ authMsg('Firebase isn\'t available right now — try again in a moment.'); return; }
-  const codes = (await storeGet('auth:codes', true)) || [];
-  const codeEntry = codes.find(c=>c.code===code);
-  if(!codeEntry){ authMsg('That passcode was not found.'); return; }
-  if(codeEntry.used){ authMsg('That passcode has already been used.'); return; }
   try{
-    // createUserWithEmailAndPassword also signs the account in immediately, and rejects
-    // duplicate usernames on its own (same username -> same derived email -> already-in-use).
+    // Firebase sign-in is needed before Firestore permits even a single-document
+    // passcode lookup. The transaction below still performs the authoritative
+    // one-time check and consumes the code atomically.
     const cred = await firebase.auth().createUserWithEmailAndPassword(emailFor(u), p);
-    const users = (await storeGet('auth:users', true)) || [];
-    codeEntry.used = true; codeEntry.usedBy = u; codeEntry.usedAt = Date.now();
-    users.push({u, uid:cred.user.uid, createdAt:Date.now(), lastLogin:Date.now(), code});
-    await storeSet('auth:codes', codes, true);
-    await storeSet('auth:users', users, true);
+    try{
+      const codeEntry = await getAuthCode(code);
+      if(!codeEntry) throw new Error('PASSCODE_NOT_FOUND');
+      if(codeEntry.used) throw new Error('PASSCODE_USED');
+      await registerAuthProfile(code, {u, uid:cred.user.uid, createdAt:Date.now(), lastLogin:Date.now(), code});
+    }catch(registrationError){
+      try{ await cred.user.delete(); }catch(_){}
+      throw registrationError;
+    }
     session = {role:'user', u};
     await storeSet('session', session, false);
     enterApp();
-  }catch(e){ authMsg(authErrorMessage(e)); }
+  }catch(e){
+    if(e && e.message==='PASSCODE_USED') authMsg('That passcode has already been used.');
+    else if(e && e.message==='PASSCODE_NOT_FOUND') authMsg('That passcode was not found.');
+    else if(e && e.code==='permission-denied') authMsg('Passcode verification was blocked by Firestore rules. Contact the admin.');
+    else authMsg(authErrorMessage(e));
+  }
 }
 
 async function logout(){
@@ -3141,8 +3229,9 @@ document.getElementById('btnClearJournal').onclick = async ()=>{
 async function renderAccountView(){
   const panel = document.getElementById('adminPanel');
   if(session.role!=='admin'){ panel.innerHTML=''; return; }
-  const codes = (await storeGet('auth:codes', true)) || [];
-  const users = (await storeGet('auth:users', true)) || [];
+  await migrateLegacyAuthData();
+  const codes = await listAuthCodes();
+  const users = await listAuthUsers();
   panel.innerHTML = `
     <div class="section-label">Passcodes</div>
     <div class="acct-card">
@@ -3152,9 +3241,7 @@ async function renderAccountView(){
     <div class="section-label">Users (${users.length})</div>
     <div class="acct-card" id="userListWrap"></div>`;
   document.getElementById('btnGenCode').onclick = async ()=>{
-    const codes2 = (await storeGet('auth:codes', true)) || [];
-    codes2.unshift({code:genCode(), createdAt:Date.now(), used:false});
-    await storeSet('auth:codes', codes2, true);
+    await createAuthCode(genCode());
     renderAccountView();
   };
   const codeList=document.getElementById('codeList');
@@ -3168,15 +3255,14 @@ async function renderAccountView(){
   userWrap.innerHTML = users.length ? users.map(u=>`
     <div class="user-row">
       <span><span class="un">${u.u}</span><br><span class="meta">joined ${new Date(u.createdAt).toLocaleDateString()} · last active ${new Date(u.lastLogin||u.createdAt).toLocaleDateString()}</span></span>
-      <button class="danger-btn" onclick="deleteUser('${u.u}')">Remove</button>
+      <button class="danger-btn" onclick="deleteUser('${u.uid}')">Remove</button>
     </div>`).join('') : '<div class="news-empty">No users yet — generate a passcode to invite one.</div>';
 }
-async function deleteUser(u){
-  let users = (await storeGet('auth:users', true)) || [];
-  users = users.filter(x=>x.u!==u);
-  await storeSet('auth:users', users, true);
+async function deleteUser(uid){
+  if(!uid || !confirm('Remove this user profile? Their Firebase sign-in will remain, but they will no longer be able to enter Tyga.')) return;
+  await removeAuthUser(uid);
   renderAccountView();
-  showToast('User removed');
+  showToast('User profile revoked');
 }
 
 /* ---- TradingView full chart (real TradingView widget — drawing tools, indicators, all timeframes) ---- */
