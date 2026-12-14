@@ -16,6 +16,9 @@ assert.match(rules, /match \/tyga_auth_codes\/{codeId}/);
 assert.match(rules, /match \/tyga_auth_users\/{userId}/);
 assert.match(rules, /allow list: if isAdmin\(\)/);
 assert.match(rules, /request\.resource\.data\.usedByUid == request\.auth\.uid/);
+assert.match(rules, /documentId != 'auth:admin'/,
+  'General admin writes must not bypass the root admin owner UID check.');
+
 assert.match(rules, /match \/\{document=\*\*\}/);
 assert.match(index, /firebase\.auth\(\)\.currentUser/);
 assert.match(index, /registerAuthProfile\(code,/);
