@@ -350,6 +350,25 @@
       </div>
     </div>
 
+    <div class="section-label">Indicator Breakdown</div>
+    <div class="cards" id="cards"></div>
+
+    <div class="section-label">Signal Log</div>
+    <div class="log" id="log"></div>
+
+    <div class="disclaimer">
+      <b>Read this.</b> Signals come from a 4-indicator confluence model (EMA trend, RSI, MACD, Bollinger Bands) on live 1-minute candles from Deriv's public feed — used as the price reference for forex pairs since price action is effectively identical across brokers, so it applies to Weltrade trades too. SL/TP levels are ATR-based technical suggestions, not guarantees. No signal is ever certain — always use a stop-loss and only risk what you can afford to lose.
+    </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE BOT VIEW -->
+  <div class="view" id="view-bot">
+    <div class="section-label">AUTOMATED STRATEGIES</div>
+    <div class="hero" style="padding:16px;">
+      <div style="font-size:18px;font-weight:800;">⚡ Tyga Straddle Bot</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-top:6px;">A dedicated workspace for the Stop Order Straddle strategy. Configure, start, monitor, and stop the bot here without mixing it into the Signals dashboard.</div>
+    </div>
     <div class="section-label">Stop Order Straddle Bot</div>
     <div class="acct-card" id="stopStraddleCard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -381,16 +400,6 @@
       <p style="font-size:10.5px;color:var(--wait);line-height:1.45;margin:10px 0 0;">Risk notice: exits are client-side monitoring instructions, not guaranteed broker-side stop orders. The bot is hard-locked to DEMO accounts. It does not reproduce TradingView's unit quantity exactly; Deriv uses stake + multiplier contracts.</p>
     </div>
 
-    <div class="section-label">Indicator Breakdown</div>
-    <div class="cards" id="cards"></div>
-
-    <div class="section-label">Signal Log</div>
-    <div class="log" id="log"></div>
-
-    <div class="disclaimer">
-      <b>Read this.</b> Signals come from a 4-indicator confluence model (EMA trend, RSI, MACD, Bollinger Bands) on live 1-minute candles from Deriv's public feed — used as the price reference for forex pairs since price action is effectively identical across brokers, so it applies to Weltrade trades too. SL/TP levels are ATR-based technical suggestions, not guarantees. No signal is ever certain — always use a stop-loss and only risk what you can afford to lose.
-    </div>
-    </div>
   </div>
 
   <!-- DIGITS VIEW -->
@@ -571,6 +580,7 @@
 <div class="bottom-nav hidden" id="bottomNav">
   <button class="nav-item active" data-view="signals"><span class="ic">📈</span>Signals</button>
   <button class="nav-item" data-view="digits"><span class="ic">🎲</span>Digits</button>
+  <button class="nav-item" data-view="bot"><span class="ic">⚡</span>Bot</button>
   <button class="nav-item" data-view="news"><span class="ic">📰</span>News</button>
   <button class="nav-item" data-view="journal"><span class="ic">📒</span>Journal</button>
   <button class="nav-item" data-view="upgrade"><span class="ic">⚡</span>Upgrade</button>
