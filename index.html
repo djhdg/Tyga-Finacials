@@ -247,6 +247,60 @@
 html[data-theme="light"] #view-brain{background:radial-gradient(ellipse at 50% 0%,rgba(0,190,220,.10),transparent 45%),#f3f5ff;}
 html[data-theme="light"] #view-brain .hero,html[data-theme="light"] #view-brain .acct-card{background:linear-gradient(140deg,#101c3c,#211647)!important;color:#f4fbff;}
 
+
+/* ---------- GLOBAL ULTRA-NEON CYBERPUNK THEME ---------- */
+:root{
+  --bg:#030713;--panel:#071329;--panel-hi:#0c2040;--line:#087f9d;
+  --text:#f4fdff;--muted:#a2c7dc;
+  --buy:#00ffc2;--sell:#ff3b8d;--wait:#ffe45c;--gold:#ffe66d;
+  --cyan:#00f0ff;--purple:#b86bff;--orange:#ff9d42;--pink:#ff4fd8;--blue:#55aaff;
+}
+html,body{background-color:#030713!important;color:#f4fdff!important}
+body{background-image:radial-gradient(ellipse at 12% 0%,rgba(0,238,255,.13),transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(188,63,255,.12),transparent 32%),linear-gradient(180deg,#030713 0%,#05091b 55%,#030713 100%)!important}
+.topbar,.bottom-nav{background:rgba(4,12,29,.96)!important;border-color:rgba(0,230,255,.58)!important;box-shadow:0 0 20px rgba(0,225,255,.14),0 0 34px rgba(168,73,255,.08)}
+.brand h1,.auth-logo h1{color:#f4fdff;text-shadow:0 0 8px rgba(0,238,255,.65),0 0 20px rgba(0,238,255,.25)}
+.brand .tier,.tabs-label .badge,.strategy-pill{color:#fff27a;border-color:#ffe66d;box-shadow:0 0 10px rgba(255,230,109,.35)}
+.status,.symbol-name,.chart-legend,.log-time,.news-time,.feed-left .fdate,.plan-note{color:#b8d9ec!important}
+.section-label,.tabs-label,.cat-label,.field label,.card .cname,.stat-card .slabel,.lvl-card .lname{color:#8cefff!important;text-shadow:0 0 9px rgba(0,230,255,.38)}
+.auth-card,.chart-card,.hero,.card,.news-box,.stat-card,.journal-form,.jrow,.feed-row,.acct-card,.plan-card,.log-row,.tabs .tab,.lvl-card,.verdict,.code-row,.user-row{
+ background:linear-gradient(145deg,rgba(7,22,46,.98),rgba(12,17,48,.98))!important;
+ border-color:rgba(0,221,255,.42)!important;
+ box-shadow:0 0 0 1px rgba(0,230,255,.07),0 0 17px rgba(0,191,255,.12),inset 0 0 20px rgba(123,72,255,.07)!important;
+}
+.card,.stat-card,.news-box,.journal-form,.acct-card,.chart-card,.hero{border-radius:14px}
+p,span,label,small,strong,h1,h2,h3,h4,li,td,th,.card,.log-row,.news-row,.feed-row,.jrow,.code-row,.user-row{ text-shadow:0 0 7px rgba(91,205,255,.12)}
+button,.btn-primary,.btn-ghost,.icon-btn,.alert-btn,.tab,.tf-btn,.seg-btns button,.copy-btn,.danger-btn{
+ border-color:rgba(0,232,255,.55)!important;
+ box-shadow:0 0 10px rgba(0,211,255,.15),inset 0 0 12px rgba(0,211,255,.06);
+ transition:filter .18s,box-shadow .18s,transform .18s;
+}
+button:active,.tab:active{filter:brightness(1.25);transform:translateY(1px)}
+.btn-primary{background:linear-gradient(100deg,#00dfff,#9d54ff)!important;color:#020817!important;font-weight:900!important;text-shadow:none!important;box-shadow:0 0 15px rgba(0,226,255,.48),0 0 30px rgba(155,73,255,.24)!important}
+.btn-ghost,.icon-btn,.alert-btn,.tab,.tf-btn,.seg-btns button,.copy-btn{background:linear-gradient(135deg,#0a2040,#11163b)!important;color:#eaffff!important}
+.tab.active,.tf-btn.active{background:linear-gradient(110deg,rgba(0,239,255,.22),rgba(177,81,255,.24))!important;color:#fff!important;border-color:#00efff!important;box-shadow:0 0 12px rgba(0,239,255,.5),inset 0 0 12px rgba(0,239,255,.18)!important}
+.nav-item{color:#9fc9e4!important;text-shadow:0 0 8px rgba(0,211,255,.25)}
+.nav-item.active{background:linear-gradient(90deg,#00f0ff,#d36bff,#ff55c8)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;filter:drop-shadow(0 0 7px rgba(0,238,255,.8))}
+input,select,textarea,.field input{background:#06142b!important;color:#f4fdff!important;border:1px solid rgba(0,225,255,.55)!important;box-shadow:inset 0 0 12px rgba(0,180,255,.08),0 0 8px rgba(0,180,255,.12)}
+input::placeholder,textarea::placeholder{color:#8bb5d0!important}
+input:focus,select:focus,textarea:focus,.field input:focus{outline:none!important;border-color:#ff58db!important;box-shadow:0 0 0 2px rgba(255,88,219,.18),0 0 17px rgba(255,88,219,.3)!important}
+a,.auth-switch a,.news-link{color:#61f3ff!important;text-shadow:0 0 8px rgba(0,230,255,.4)}
+.price-main,.card .cval,.stat-card .sval,.lvl-card .lval,.plan-card .price{color:#f5fdff;text-shadow:0 0 10px rgba(0,230,255,.35),0 0 22px rgba(0,230,255,.14)}
+.verdict .call,.call.BUY,.cvote.bull,.feed-result.profit,.feed-status.active{ text-shadow:0 0 12px currentColor}
+.call.BUY,.cvote.bull,.feed-result.profit{color:#00ffc2!important}
+.call.SELL,.cvote.bear,.feed-result.loss{color:#ff4f9b!important}
+.call.WAIT,.cvote.neu,.feed-result.be{color:#ffe66d!important}
+#chart,canvas{filter:brightness(1.18) saturate(1.45) contrast(1.08)}
+img:not(.mark){filter:brightness(1.14) saturate(1.38) contrast(1.06);transition:filter .2s}
+img.mark{filter:brightness(1.2) saturate(1.35) drop-shadow(0 0 8px rgba(0,235,255,.48))}
+svg{filter:drop-shadow(0 0 5px rgba(0,220,255,.25))}
+#tvContainer{border-color:rgba(0,230,255,.55)!important;box-shadow:0 0 20px rgba(0,210,255,.18)}
+.toast{background:#07172f!important;border-color:#00efff!important;color:#fff!important;box-shadow:0 0 20px rgba(0,230,255,.4)}
+.disclaimer{background:rgba(255,220,65,.09)!important;border-color:rgba(255,220,65,.48)!important;color:#fff09a!important}
+@media(prefers-reduced-motion:no-preference){
+ .card,.stat-card,.hero,.chart-card,.news-box,.journal-form,.acct-card,.plan-card{animation:neonBreath 5s ease-in-out infinite alternate}
+}
+@keyframes neonBreath{from{box-shadow:0 0 12px rgba(0,200,255,.09),inset 0 0 14px rgba(134,67,255,.05)}to{box-shadow:0 0 20px rgba(0,220,255,.18),inset 0 0 20px rgba(134,67,255,.09)}}
+
 </style>
 
 <meta name="TYGA_STARTUP_EMERGENCY_V38" content="1"><script id="tygaEmergencyBoot">
