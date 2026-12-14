@@ -19,6 +19,13 @@ assert.match(rules, /request\.resource\.data\.usedByUid == request\.auth\.uid/);
 assert.match(rules, /match \/\{document=\*\*\}/);
 assert.match(index, /firebase\.auth\(\)\.currentUser/);
 assert.match(index, /registerAuthProfile\(code,/);
+const registerStart = index.indexOf('async function doRegister(){');
+const authCreate = index.indexOf('createUserWithEmailAndPassword(emailFor(u), p)', registerStart);
+const protectedCodeRead = index.indexOf('getAuthCode(code)', registerStart);
+const profileWrite = index.indexOf('registerAuthProfile(code,', registerStart);
+assert.ok(registerStart >= 0 && authCreate < protectedCodeRead && protectedCodeRead < profileWrite,
+  'Registration must authenticate before protected passcode lookup and atomic consumption.');
+
 assert.match(index, /migrateLegacyAuthData\(\)/);
 assert.doesNotMatch(index, /storeSet\('auth:users'/);
 assert.doesNotMatch(index, /storeSet\('auth:codes'/);
